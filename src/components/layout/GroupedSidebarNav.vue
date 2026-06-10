@@ -114,7 +114,7 @@ defineExpose({
         class="grouped-sidebar__logo"
       />
       <div v-if="!sidebarStore.collapsed" class="grouped-sidebar__brand-copy">
-        <div class="grouped-sidebar__title">南通公安情指智能体</div>
+        <div class="grouped-sidebar__title">南通公安智能体</div>
       </div>
       <el-tooltip
         :content="sidebarStore.collapsed ? '展开导航栏' : '收起导航栏'"

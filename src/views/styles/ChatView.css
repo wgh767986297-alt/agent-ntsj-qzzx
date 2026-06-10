@@ -622,7 +622,9 @@
 
 /* 挨个跳动的波浪动画 */
 @keyframes dotWave {
-  0%, 80%, 100% {
+  0%,
+  80%,
+  100% {
     transform: scale(0.6);
     opacity: 0.4;
   }
@@ -1488,6 +1490,14 @@
   color: #94a3b8;
   margin-top: 10px;
   text-align: center;
+}
+
+.footer-support {
+  font-size: 0.75rem;
+  color: var(--app-text-muted, #94a3b8);
+  text-align: center;
+  line-height: 1.6;
+  opacity: 0.7;
 }
 
 /* ==================== 文件显示区域 ==================== */

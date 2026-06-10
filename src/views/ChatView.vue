@@ -135,10 +135,7 @@ watch(
 const refreshAppendixHistory = async () => {
   try {
     await appendixHistoryPanelRef.value?.loadAppendixList(1)
-
-  } catch (error) {
-
-  }
+  } catch (error) {}
 }
 
 let scrollMessageRAF: number | null = null
@@ -293,7 +290,6 @@ const loadSkillSuggestions = async (query: string) => {
       }
     }
   } catch (error) {
-
     if (requestId === skillSearchRequestId) {
       skillSuggestions.value = []
     }
@@ -320,7 +316,6 @@ const loadAnswerModels = async () => {
     }
   } catch (error) {
     modelList.value = []
-
   } finally {
     modelListLoading.value = false
   }
@@ -553,7 +548,6 @@ const copyMessage = async (msg: any) => {
     await navigator.clipboard.writeText(textToCopy)
     ElMessage.success('已复制到剪贴板')
   } catch (err) {
-
     try {
       const textArea = document.createElement('textarea')
       textArea.value = String(msg?.content || '')
@@ -565,7 +559,6 @@ const copyMessage = async (msg: any) => {
       document.body.removeChild(textArea)
       ElMessage.success('已复制到剪贴板')
     } catch (fallbackErr) {
-
       ElMessage.error('复制失败，请手动复制')
     }
   }
@@ -590,7 +583,6 @@ const regenerateResponse = async (msg: any) => {
         ? [{ ...userMessage.skill }]
         : []
     if (userMessage.files && userMessage.files.length > 0) {
-
     }
     await sendCurrentMessage()
   }
@@ -739,11 +731,9 @@ const handleHistoryClick = (history: HistoryItem, event?: MouseEvent | TouchEven
         }, 300)
       })
       .catch((err: any) => {
-
         ElMessage.error('切换对话失败')
       })
   } catch (err) {
-
     ElMessage.error('切换对话失败')
   }
 }
@@ -759,9 +749,7 @@ const handleNewChat = async () => {
 
 onMounted(async () => {
   inputTextarea.value?.focus()
-  preloadSkillsCache().catch((error) => {
-
-  })
+  preloadSkillsCache().catch((error) => {})
   loadAnswerModels()
   await chatStore.refreshHistoryList()
   chatStore.generateUser()
@@ -790,7 +778,6 @@ onMounted(async () => {
   window.addEventListener('beforeunload', handleBeforeUnload)
   initMessageObserver()
 })
-
 
 let messageObserver: IntersectionObserver | null = null
 const initMessageObserver = () => {
@@ -872,9 +859,7 @@ const handleBeforeUnload = async (e: BeforeUnloadEvent) => {
   if (chatStore.messages.length > 0 && chatStore.currentHistoryId) {
     try {
       await chatStore.autoSaveConversation()
-    } catch (err) {
-
-    }
+    } catch (err) {}
   }
 }
 
@@ -901,9 +886,7 @@ onUnmounted(() => {
   }
   window.removeEventListener('beforeunload', handleBeforeUnload)
   if (chatStore.messages.length > 0 && chatStore.currentHistoryId) {
-    chatStore.autoSaveConversation().catch((err: any) => {
-
-    })
+    chatStore.autoSaveConversation().catch((err: any) => {})
   }
 })
 </script>
@@ -1315,6 +1298,11 @@ onUnmounted(() => {
           />
         </div>
         <div class="input-tips">AI也会犯错，请仔细甄别</div>
+      </div>
+
+      <div class="footer-support">
+        技术支撑：中国电信集团江苏省电信公司、南京浩树科技有限公司，联系人：杨汝乾
+        联系方式：13951626907
       </div>
     </main>
 
