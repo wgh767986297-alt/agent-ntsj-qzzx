@@ -76,7 +76,9 @@ export function isAuthExpiredResponse(data: unknown, status?: number): boolean {
             .join(' ')
         : String(data)
 
-  return /token.*(过期|失效|expired)|登录.*(过期|失效)|未认证|unauthorized/i.test(text)
+  return /缺少\s*token|token.*(过期|失效|无效|expired|invalid)|(过期|失效|无效)(的)?\s*token|登录.*(过期|失效)|未认证|unauthorized/i.test(
+    text,
+  )
 }
 
 export function handleAuthExpired(message = '登录已过期，请重新登录'): void {

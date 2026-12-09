@@ -137,3 +137,5 @@
 ```text
 .codex/skills/ui-ux-pro-max/
 ```
+
+- 项目内悬停提示统一使用问答页的提示样式与动效：普通操作提示沿用 `.symboolic-tip`；Element Plus 的 `el-tooltip` 使用 `popper-class="symboolic-el-tooltip"` 和 `transition="symboolic-tooltip"`。长文本提示可附加页面专用类控制宽度、换行和最大高度。

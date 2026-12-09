@@ -2,6 +2,11 @@ import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { setThemePageOverride } from '@/composables/useTheme'
 import { isAdminAccount, isLoggedIn } from '@/utils/auth'
+import { ADMIN_PREVIEW_ENABLED } from '@/utils/adminPreview'
+import {
+  clearChunkLoadRecovery,
+  recoverFromChunkLoadError,
+} from '@/utils/chunkLoadRecovery'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -16,6 +21,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/ChatView.vue'),
         meta: { title: '情指助手', requiresAuth: true },
       },
+      {
+        path: 'skill-market',
+        name: 'SkillMarket',
+        component: () => import('@/views/ChatView.vue'),
+        meta: { title: '技能广场', requiresAuth: true },
+      },
     ],
   },
   {
@@ -23,6 +34,12 @@ const routes: RouteRecordRaw[] = [
     name: 'Login',
     component: () => import('@/views/LoginView.vue'),
     meta: { title: '登录', requiresAuth: false },
+  },
+  {
+    path: '/usage',
+    name: 'Usage',
+    component: () => import('@/views/UsageView.vue'),
+    meta: { title: '我的用量', requiresAuth: true },
   },
   {
     path: '/register',
@@ -97,6 +114,7 @@ router.beforeEach((to) => {
   }
 
   if (to.meta.requiresAdmin && !isAdminAccount()) {
+    if (ADMIN_PREVIEW_ENABLED && to.name === 'AdminManagement' && to.query.demo === '1') return true
     return '/'
   }
 
@@ -108,9 +126,14 @@ router.beforeEach((to) => {
 })
 
 router.afterEach((to) => {
+  clearChunkLoadRecovery()
   // 仅登录页强制浅色主题，注册页跟随系统/用户设置
   const forceLight = to.path === '/login'
   setThemePageOverride(forceLight ? 'auth' : null)
+})
+
+router.onError((error) => {
+  recoverFromChunkLoadError(error)
 })
 
 export default router

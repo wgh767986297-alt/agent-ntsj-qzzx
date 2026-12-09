@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "情指助手桌宠",
+  "version": "0.2.4",
+  "identifier": "com.qzzx.desktoppet",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      { "label": "pet", "title": "情指助手桌宠", "width": 180, "height": 180, "decorations": false, "transparent": true, "backgroundColor": "#00000000", "shadow": false, "alwaysOnTop": true, "skipTaskbar": true, "resizable": false, "focus": false, "visible": false },
+      { "label": "settings", "title": "情指助手桌宠设置", "url": "index.html?window=settings", "width": 520, "height": 680, "minWidth": 480, "minHeight": 620, "resizable": true, "visible": false },
+      { "label": "menu", "title": "桌宠菜单", "url": "index.html?window=menu", "width": 220, "height": 466, "decorations": false, "transparent": true, "shadow": false, "alwaysOnTop": true, "skipTaskbar": true, "resizable": false, "visible": false }
+    ],
+    "security": { "csp": "default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "windows": {
+      "nsis": {
+        "displayLanguageSelector": false,
+        "installerHooks": "windows/installer-hooks.nsh"
+      },
+      "webviewInstallMode": { "type": "offlineInstaller" }
+    }
+  },
+  "plugins": {
+    "deep-link": { "desktop": { "schemes": ["qzzxpet"] } },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEzQ0Q5QTdCMjhDQUZDRjcKUldUMy9Nb29lNXJORXpqVkJONklPUThBRE1hbzc1Mm51bWFia0ZuditHZXdVSUZFc1hlUDh0ZWQK",
+      "endpoints": ["https://10.36.9.182:861/desktop-pet/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

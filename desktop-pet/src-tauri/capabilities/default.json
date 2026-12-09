@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "允许桌宠拖动、设置窗口隐藏与接收原生菜单事件",
+  "windows": ["pet", "settings", "menu"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-hide",
+    "core:event:allow-listen"
+  ]
+}

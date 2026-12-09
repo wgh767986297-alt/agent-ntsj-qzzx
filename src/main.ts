@@ -7,9 +7,17 @@ import App from './App.vue'
 import router from './router'
 import { initTheme, refreshTheme } from '@/composables/useTheme'
 import { initEmojiFallbackHandler } from '@/utils/emojiConverter'
+import { recoverFromChunkLoadError } from '@/utils/chunkLoadRecovery'
+import { initActionTooltips } from '@/utils/actionTooltip'
 import 'element-plus/dist/index.css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import './assets/main.css'
+
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault()
+  const preloadError = event as Event & { payload?: unknown }
+  recoverFromChunkLoadError(preloadError.payload ?? event)
+})
 
 const app = createApp(App)
 const pinia = createPinia()
@@ -19,11 +27,13 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 }
 
 initEmojiFallbackHandler()
+const hideActionTooltip = initActionTooltips()
 initTheme()
 
 app.use(pinia)
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 
+router.afterEach(hideActionTooltip)
 app.mount('#app')
 refreshTheme()

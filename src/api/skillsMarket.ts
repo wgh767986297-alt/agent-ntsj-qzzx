@@ -1,64 +1,52 @@
-import axios from 'axios'
+import { agentSkillApi } from '@/api/agentSkills'
 
 export interface SkillApiItem {
   name: string
   description?: string
   category?: string
-  id?: string
-  enabled?: boolean
 }
 
-const skillsApi = axios.create({
-  timeout: 15000,
-  headers: { 'Content-Type': 'application/json' },
-  withCredentials: true,
-})
-
 let cachedSkills: SkillApiItem[] | null = null
-let preloadPromise: Promise<void> | null = null
+let preloadPromise: Promise<SkillApiItem[]> | null = null
 
-export const preloadSkillsCache = async (): Promise<void> => {
-  if (cachedSkills) return
+export const preloadSkillsCache = async (): Promise<SkillApiItem[]> => {
+  if (cachedSkills) return cachedSkills
   if (preloadPromise) return preloadPromise
 
-  preloadPromise = (async () => {
-    try {
-      const apiUrl = import.meta.env.VITE_API_URL || ''
-      const url = `${apiUrl}/api/skills/list`
-      const response = await skillsApi.get(url)
-      if (response.data?.data) {
-        cachedSkills = response.data.data
-      } else if (Array.isArray(response.data)) {
-        cachedSkills = response.data
-      }
-    } catch (error) {
-
-      cachedSkills = []
-    }
-  })()
+  preloadPromise = agentSkillApi
+    .listAll()
+    .then((skills) => {
+      cachedSkills = skills
+      return cachedSkills
+    })
+    .catch((error) => {
+      cachedSkills = null
+      throw error
+    })
+    .finally(() => {
+      preloadPromise = null
+    })
 
   return preloadPromise
 }
 
-export const searchCachedSkills = async (
-  query: string,
-  limit = 5,
-): Promise<SkillApiItem[]> => {
-  await preloadSkillsCache()
-  if (!cachedSkills || cachedSkills.length === 0) return []
+export const invalidateSkillsCache = () => {
+  cachedSkills = null
+  preloadPromise = null
+}
 
-  const q = query.toLowerCase()
-  return cachedSkills
+export const searchCachedSkills = async (query: string): Promise<SkillApiItem[]> => {
+  const skills = await preloadSkillsCache()
+  const normalizedQuery = query.trim().toLowerCase()
+
+  return skills
     .filter(
       (skill) =>
-        skill.name?.toLowerCase().includes(q) ||
-        skill.description?.toLowerCase().includes(q) ||
-        skill.category?.toLowerCase().includes(q),
+        !normalizedQuery ||
+        skill.name.toLowerCase().includes(normalizedQuery) ||
+        skill.description?.toLowerCase().includes(normalizedQuery) ||
+        skill.category?.toLowerCase().includes(normalizedQuery),
     )
-    .slice(0, limit)
 }
 
-export const getCachedSkillItems = async (): Promise<SkillApiItem[]> => {
-  await preloadSkillsCache()
-  return cachedSkills || []
-}
+export const getCachedSkillItems = (): SkillApiItem[] => cachedSkills || []

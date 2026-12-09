@@ -1,168 +1,210 @@
 <template>
   <div class="account-audit-page" :class="{ 'account-audit-page--embedded': props.embedded }">
-    <header class="audit-header">
-      <div class="audit-title-group">
-        <button v-if="!props.embedded" class="audit-back-link" type="button" @click="goBack">
-          <el-icon><ArrowLeft /></el-icon>
-          <span>返回</span>
-        </button>
-        <div class="audit-title-row">
-          <span class="audit-title-icon">
-            <el-icon><UserFilled /></el-icon>
-          </span>
-          <div>
-            <h1>账号审核</h1>
-            <p>审核注册用户信息并处理待审核账号</p>
-          </div>
+    <header class="apple-page-header">
+      <div class="apple-header-left">
+        <div class="apple-title-group">
+          <button v-if="!props.embedded" class="apple-back-btn" type="button" @click="goBack">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            <span>返回</span>
+          </button>
+          <h1>账号审核</h1>
+        </div>
+
+        <div ref="segmentTrackRef" class="apple-segmented" role="tablist" aria-label="审核状态筛选">
+          <span
+            class="apple-segmented__thumb"
+            :style="thumbStyle"
+            aria-hidden="true"
+          ></span>
+          <button
+            v-for="tab in statusTabs"
+            :key="tab.value"
+            :ref="(el) => setTabRef(tab.value, el)"
+            type="button"
+            role="tab"
+            class="apple-segmented__item"
+            :class="{ 'is-active': statusFilter === tab.value }"
+            :aria-selected="statusFilter === tab.value"
+            @click="statusFilter = tab.value"
+          >
+            <span>{{ tab.label }}</span>
+          </button>
         </div>
       </div>
-      <div class="audit-header__actions">
-        <el-button class="audit-refresh-btn" :icon="Refresh" :loading="loading" @click="loadUsers">
-          刷新
-        </el-button>
+
+      <div class="apple-toolbar-actions">
+        <div class="apple-search-group">
+          <el-input
+            v-model="keyword"
+            class="apple-search-input"
+            clearable
+            placeholder="搜索姓名、账号、手机号或单位"
+            @keyup.enter="handleSearch"
+            @clear="handleSearch"
+          />
+          <button
+            type="button"
+            class="apple-primary-btn"
+            @click="handleSearch"
+          >
+            搜索
+          </button>
+        </div>
+
+        <UsageThemeToggle v-if="!props.embedded" />
       </div>
     </header>
 
-    <main class="audit-panel">
-      <div class="audit-toolbar">
-        <el-select v-model="statusFilter" class="audit-status-filter" placeholder="审核状态">
-          <el-option label="全部状态" value="all" />
-          <el-option label="未审核" value="00" />
-          <el-option label="已审核" value="01" />
-          <el-option label="审核拒绝" value="02" />
-        </el-select>
-        <el-input
-          v-model.trim="keyword"
-          class="audit-search"
-          clearable
-          :prefix-icon="Search"
-          placeholder="搜索姓名、账号、手机号、单位或部门"
-        />
-      </div>
-
-      <div class="audit-summary">
-        <div class="audit-summary__item audit-summary__item--total">
-          <span>全部</span>
-          <strong>{{ users.length }}</strong>
+    <main class="apple-panel">
+      <div class="apple-panel-body">
+        <div v-if="loading" class="apple-list-skeleton" aria-busy="true" aria-label="账号列表加载中">
+          <div v-for="idx in 6" :key="`audit-skeleton-${idx}`" class="apple-list-skeleton__row">
+            <span class="apple-list-skeleton__line apple-list-skeleton__line--short"></span>
+            <span class="apple-list-skeleton__line"></span>
+            <span class="apple-list-skeleton__line apple-list-skeleton__line--short"></span>
+            <span class="apple-list-skeleton__line"></span>
+            <span class="apple-list-skeleton__line apple-list-skeleton__line--short"></span>
+          </div>
         </div>
-        <div class="audit-summary__item audit-summary__item--pending">
-          <span>未审核</span>
-          <strong>{{ statusCounts.pending }}</strong>
-        </div>
-        <div class="audit-summary__item audit-summary__item--approved">
-          <span>已审核</span>
-          <strong>{{ statusCounts.approved }}</strong>
-        </div>
-        <div class="audit-summary__item audit-summary__item--rejected">
-          <span>审核拒绝</span>
-          <strong>{{ statusCounts.rejected }}</strong>
-        </div>
-      </div>
 
-      <el-skeleton v-if="loading" :rows="7" animated class="audit-skeleton" />
+        <div v-else-if="filteredUsers.length === 0" class="apple-empty-state">
+          暂无匹配用户
+        </div>
 
-      <el-empty
-        v-else-if="filteredUsers.length === 0"
-        description="暂无匹配用户"
-        class="audit-empty"
-      />
+        <div v-else class="apple-list-scroll" role="list">
+          <div class="apple-list-head" aria-hidden="true">
+            <span>姓名</span>
+            <span>账号</span>
+            <span>手机号</span>
+            <span>单位与部门</span>
+            <span class="is-center">状态</span>
+            <span class="is-center">操作</span>
+          </div>
 
-      <div v-else class="audit-table-shell">
-        <el-table :data="filteredUsers" class="audit-table" row-key="id">
-          <el-table-column label="姓名" min-width="130" fixed="left">
-            <template #default="{ row }">
-              <div class="audit-user-cell">
-                <!-- <span class="audit-user-cell__avatar">{{ getInitial(row.name) }}</span> -->
-                <strong>{{ row.name || '未填写姓名' }}</strong>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column prop="idCard" label="账号" min-width="140" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.idCard || '-' }}</template>
-          </el-table-column>
-          <el-table-column prop="phone" label="手机号" min-width="130" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.phone || '-' }}</template>
-          </el-table-column>
-          <el-table-column prop="company" label="单位" min-width="220" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.company || '-' }}</template>
-          </el-table-column>
-          <el-table-column prop="department" label="部门" min-width="200" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.department || '-' }}</template>
-          </el-table-column>
-          <el-table-column label="状态" width="116" align="center">
-            <template #default="{ row }">
-              <el-tag :type="getStatusTagType(row.shzt)" effect="light" round>
-                {{ getStatusText(row.shzt) }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="168" fixed="right" align="center">
-            <template #default="{ row }">
-              <div class="audit-table-actions">
-                <template v-if="row.shzt !== '01'">
-                  <el-button
-                    class="audit-action-button audit-action-button--approve"
-                    size="small"
-                    type="primary"
-                    :loading="isSubmitting(row.id, '01')"
-                    :disabled="isUserSubmitting(row.id)"
-                    @click="approveUser(row)"
-                  >
-                    审核
-                  </el-button>
-                  <el-button
-                    v-if="row.shzt === '00'"
-                    class="audit-action-button audit-action-button--reject"
-                    size="small"
-                    type="danger"
-                    plain
-                    :loading="isSubmitting(row.id, '02')"
-                    :disabled="isUserSubmitting(row.id)"
-                    @click="rejectUser(row)"
-                  >
-                    拒绝
-                  </el-button>
-                </template>
-                <span v-else class="audit-action-empty">-</span>
-              </div>
-            </template>
-          </el-table-column>
-        </el-table>
+          <div
+            v-for="row in filteredUsers"
+            :key="row.id"
+            class="apple-audit-row"
+            role="listitem"
+          >
+            <div class="apple-primary-text" :title="row.name || ''">
+              {{ row.name || '未填写姓名' }}
+            </div>
+
+            <div class="apple-cell-mono" :title="row.idCard || ''">
+              {{ row.idCard || '-' }}
+            </div>
+
+            <div class="apple-cell-mono apple-cell-muted" :title="row.phone || ''">
+              {{ row.phone || '-' }}
+            </div>
+
+            <div class="apple-cell-org">
+              <span class="apple-org-primary" :title="row.company || ''">{{ row.company || '-' }}</span>
+              <span v-if="row.department" class="apple-org-secondary" :title="row.department">{{ row.department }}</span>
+            </div>
+
+            <div class="apple-cell-status">
+              <span class="apple-dot" :class="`apple-dot--${getStatusTone(row.shzt)}`" aria-hidden="true"></span>
+              <span class="apple-status-label">{{ getStatusText(row.shzt) }}</span>
+            </div>
+
+            <div class="apple-cell-actions">
+              <template v-if="row.shzt !== '01'">
+                <button
+                  type="button"
+                  class="apple-action-approve"
+                  :disabled="isUserSubmitting(row.id)"
+                  @click="approveUser(row)"
+                >
+                  {{ isSubmitting(row.id, '01') ? '处理中' : '审核' }}
+                </button>
+                <button
+                  v-if="row.shzt === '00'"
+                  type="button"
+                  class="apple-action-reject"
+                  :disabled="isUserSubmitting(row.id)"
+                  @click="rejectUser(row)"
+                >
+                  {{ isSubmitting(row.id, '02') ? '处理中' : '拒绝' }}
+                </button>
+              </template>
+              <span v-else class="apple-action-dash">—</span>
+            </div>
+          </div>
+        </div>
       </div>
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import {
-  ElButton,
-  ElEmpty,
-  ElInput,
-  ElMessage,
-  ElMessageBox,
-  ElOption,
-  ElSelect,
-  ElSkeleton,
-  ElTable,
-  ElTableColumn,
-  ElTag,
-} from 'element-plus'
-import { ArrowLeft, Refresh, Search, UserFilled } from '@element-plus/icons-vue'
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElInput, ElMessage, ElMessageBox } from 'element-plus'
 import { userAuditApi, type AuditStatus, type AuditUser } from '@/api/userAudit'
+import UsageThemeToggle from '@/components/usage/UsageThemeToggle.vue'
+import { ADMIN_PREVIEW_ENABLED, previewAuditUsers } from '@/utils/adminPreview'
+import { isAdminAccount } from '@/utils/auth'
 
-const props = withDefaults(defineProps<{ embedded?: boolean }>(), {
+const props = withDefaults(defineProps<{ embedded?: boolean; preview?: boolean }>(), {
   embedded: false,
+  preview: false,
 })
+const route = useRoute()
 const router = useRouter()
+const isPreviewMode = computed(
+  () =>
+    props.preview ||
+    (ADMIN_PREVIEW_ENABLED && route.query.demo === '1' && !isAdminAccount()),
+)
 const users = ref<AuditUser[]>([])
 const loading = ref(false)
 const keyword = ref('')
+const appliedKeyword = ref('')
 const statusFilter = ref<AuditStatus | 'all'>('all')
 const submitting = ref<Record<string, '01' | '02' | undefined>>({})
 
-const normalizedKeyword = computed(() => keyword.value.trim().toLowerCase())
+const segmentTrackRef = ref<HTMLElement | null>(null)
+const tabRefs = new Map<AuditStatus | 'all', HTMLButtonElement>()
+const thumbStyle = ref<{ width: string; transform: string; opacity: number }>({
+  width: '0px',
+  transform: 'translate3d(0, 0, 0)',
+  opacity: 0,
+})
+let resizeObserver: ResizeObserver | null = null
+
+const setTabRef = (key: AuditStatus | 'all', el: Element | ComponentPublicInstance | null) => {
+  if (el instanceof HTMLButtonElement) {
+    tabRefs.set(key, el)
+  } else {
+    tabRefs.delete(key)
+  }
+}
+
+const updateThumb = () => {
+  const activeEl = tabRefs.get(statusFilter.value)
+  if (!activeEl) return
+  thumbStyle.value = {
+    width: `${activeEl.offsetWidth}px`,
+    transform: `translate3d(${activeEl.offsetLeft}px, 0, 0)`,
+    opacity: 1,
+  }
+}
+
+const handleSearch = () => {
+  appliedKeyword.value = keyword.value.trim().toLowerCase()
+}
 
 const filteredUsers = computed(() => {
   return users.value.filter((user) => {
@@ -172,15 +214,16 @@ const filteredUsers = computed(() => {
       .join(' ')
       .toLowerCase()
 
-    return matchStatus && (!normalizedKeyword.value || haystack.includes(normalizedKeyword.value))
+    return matchStatus && (!appliedKeyword.value || haystack.includes(appliedKeyword.value))
   })
 })
 
-const statusCounts = computed(() => ({
-  pending: users.value.filter((user) => user.shzt === '00').length,
-  approved: users.value.filter((user) => user.shzt === '01').length,
-  rejected: users.value.filter((user) => user.shzt === '02').length,
-}))
+const statusTabs = [
+  { value: 'all' as const, label: '全部' },
+  { value: '00' as const, label: '未审核' },
+  { value: '01' as const, label: '已审核' },
+  { value: '02' as const, label: '审核拒绝' },
+]
 
 const getSubmitKey = (id: string | number) => String(id)
 
@@ -189,23 +232,25 @@ const isSubmitting = (id: string | number, status: '01' | '02') =>
 
 const isUserSubmitting = (id: string | number) => !!submitting.value[getSubmitKey(id)]
 
-const getInitial = (name?: string) => name?.trim()?.slice(0, 1) || '用'
-
 const getStatusText = (status?: AuditStatus) => {
   if (status === '01') return '已审核'
   if (status === '02') return '审核拒绝'
   return '未审核'
 }
 
-const getStatusTagType = (status?: AuditStatus) => {
-  if (status === '01') return 'success'
-  if (status === '02') return 'danger'
-  return 'warning'
+const getStatusTone = (status?: AuditStatus) => {
+  if (status === '01') return 'approved'
+  if (status === '02') return 'rejected'
+  return 'pending'
 }
 
 const loadUsers = async () => {
   loading.value = true
   try {
+    if (isPreviewMode.value) {
+      users.value = previewAuditUsers.map((item) => ({ ...item }))
+      return
+    }
     users.value = await userAuditApi.getAllUsers()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '用户列表加载失败')
@@ -219,7 +264,9 @@ const updateUserStatus = async (user: AuditUser, status: '01' | '02') => {
   submitting.value[key] = status
 
   try {
-    await userAuditApi.updateStatus(user.id, status)
+    if (!isPreviewMode.value) {
+      await userAuditApi.updateStatus(user.id, status)
+    }
     user.shzt = status
     ElMessage.success(status === '01' ? '审核已通过' : '已拒绝该账号')
   } catch (error) {
@@ -253,364 +300,593 @@ const rejectUser = async (user: AuditUser) => {
 }
 
 const goBack = () => {
-  router.push('/')
+  void router.push('/')
 }
 
-onMounted(loadUsers)
+watch(statusFilter, async () => {
+  await nextTick()
+  updateThumb()
+})
+
+onMounted(async () => {
+  await nextTick()
+  updateThumb()
+  if (typeof ResizeObserver !== 'undefined' && segmentTrackRef.value) {
+    resizeObserver = new ResizeObserver(() => {
+      updateThumb()
+    })
+    resizeObserver.observe(segmentTrackRef.value)
+  }
+  void loadUsers()
+})
+
+onUnmounted(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+})
 </script>
 
 <style scoped>
 .account-audit-page {
   width: 100%;
   height: 100vh;
-  padding: 28px;
-  overflow: auto;
-  color: var(--app-text);
-  background: var(--app-bg-gradient);
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 28px 14px;
+  color: var(--fg-text-main, var(--app-text));
+  background: var(--fg-canvas-bg, var(--app-bg));
+  background-image: var(--fg-bg-ambient, var(--app-bg-gradient));
+  overflow: hidden;
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    'SF Pro Text',
+    'PingFang SC',
+    'Helvetica Neue',
+    sans-serif;
 }
 
-.audit-header {
-  max-width: 1180px;
-  margin: 0 auto 18px;
+.account-audit-page--embedded {
+  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 24px 28px 14px;
+  background: transparent;
+  background-image: none;
+}
+
+/* ==================== 顶部标题与操作栏（位于白色面板外上方） ==================== */
+.apple-page-header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
+  gap: 12px 16px;
+  flex-wrap: wrap;
 }
 
-.audit-title-group {
-  min-width: 0;
-}
-
-.audit-back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  border: 0;
-  color: var(--app-primary);
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  color: var(--app-primary);
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.audit-back-link .el-icon {
-  font-size: 23px;
-}
-
-.audit-back-link span {
-  font-weight: 780;
-}
-
-.audit-back-link:hover {
-  color: var(--app-primary-strong);
-}
-
-.audit-title-row {
+.apple-header-left {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-top: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
-.audit-title-icon {
-  width: 42px;
-  height: 42px;
-  display: grid;
-  flex: 0 0 42px;
-  place-items: center;
-  border-radius: 12px;
-  color: var(--app-primary);
-  background: var(--app-primary-soft);
-  font-size: 20px;
-}
-
-.audit-header h1 {
-  margin: 0;
-  color: var(--app-text);
-  font-size: 22px;
-  font-weight: 760;
-  letter-spacing: 0;
-}
-
-.audit-header p {
-  margin: 5px 0 0;
-  color: var(--app-text-muted);
-  font-size: 14px;
-}
-
-.audit-header__actions {
+.apple-title-group {
   display: flex;
+  align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
-.audit-refresh-btn {
-  min-width: 86px;
+.apple-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 34px;
+  padding: 0 10px 0 6px;
   border: 0;
   border-radius: 999px;
-  color: var(--app-primary);
-  background: var(--app-primary-soft);
-  font-weight: 720;
-  box-shadow: none;
+  background: transparent;
+  color: var(--fg-accent, #2563eb);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease;
 }
 
-.audit-refresh-btn:hover,
-.audit-refresh-btn:focus {
-  color: #ffffff;
-  background: var(--app-primary);
-  box-shadow: 0 10px 22px rgba(79, 124, 255, 0.2);
+.apple-back-btn:hover {
+  background: var(--fg-accent-soft);
 }
 
-.audit-panel {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 18px;
-  border: 1px solid var(--app-border);
-  border-radius: 16px;
-  background: var(--app-panel);
-  box-shadow: var(--app-shadow);
+.apple-page-header h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--fg-text-main);
+  white-space: nowrap;
 }
 
-.audit-toolbar {
+.apple-toolbar-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
-}
-
-.audit-search {
-  width: min(320px, 100%);
-  flex: 0 1 320px;
-}
-
-.audit-status-filter {
-  width: 150px;
-  flex: 0 0 150px;
-}
-
-.audit-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
-  margin: 16px 0 18px;
-}
-
-.audit-summary__item {
-  position: relative;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
   min-width: 0;
-  padding: 12px 14px;
+}
+
+/* ==================== 列表白色玻璃面板（铺满剩余高度并与左侧导航底部对齐） ==================== */
+.apple-panel {
+  --audit-cols: minmax(110px, 0.8fr) minmax(165px, 1.1fr) minmax(125px, 0.85fr) minmax(210px, 1.45fr) 104px 140px;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px;
+  border: 1px solid var(--fg-sidebar-border, var(--app-border));
+  background: var(--fg-glass-strong, rgba(255, 255, 255, 0.88));
+  box-shadow:
+    0 6px 20px rgba(30, 64, 175, 0.06),
+    0 1px 4px rgba(15, 23, 42, 0.03);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  isolation: isolate;
   overflow: hidden;
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--app-panel-muted), var(--app-panel));
 }
 
-.audit-summary__item::before {
-  content: '';
+/* ==================== 分段切换 ==================== */
+.apple-segmented {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--fg-card-border);
+  background: var(--fg-card-bg);
+}
+
+.apple-segmented__thumb {
   position: absolute;
-  left: 5px;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  border-radius: 99px;
-  background: var(--summary-color, var(--app-primary));
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--fg-glass-strong, #ffffff);
+  border: 0.5px solid var(--fg-glass-border-strong);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  pointer-events: none;
+  transition:
+    transform 260ms cubic-bezier(0.25, 1, 0.5, 1),
+    width 240ms cubic-bezier(0.25, 1, 0.5, 1),
+    opacity 150ms ease;
 }
 
-.audit-summary__item span,
-.audit-summary__item strong {
-  margin-left: 5px;
-  display: block;
+.apple-segmented__item {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 160ms ease;
 }
 
-.audit-summary__item span {
-  color: var(--app-text-muted);
-  font-size: 12px;
+.apple-segmented__item:hover {
+  color: var(--fg-text-main);
+}
+
+.apple-segmented__item.is-active {
+  color: var(--fg-text-main);
   font-weight: 650;
 }
 
-.audit-summary__item strong {
-  margin-top: 4px;
-  color: var(--app-text);
-  font-size: 22px;
-  line-height: 1.1;
-  font-weight: 780;
-}
-
-.audit-summary__item--pending {
-  --summary-color: var(--tc-amber);
-}
-
-.audit-summary__item--approved {
-  --summary-color: var(--app-success);
-}
-
-.audit-summary__item--rejected {
-  --summary-color: var(--app-danger);
-}
-
-.audit-table-shell {
-  overflow: hidden;
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-  background: var(--app-panel);
-}
-
-.audit-table {
-  --el-table-border-color: var(--app-border);
-  --el-table-header-bg-color: var(--app-panel-muted);
-  --el-table-header-text-color: var(--app-text-muted);
-  --el-table-row-hover-bg-color: color-mix(in srgb, var(--app-primary-soft) 52%, transparent);
-  width: 100%;
-}
-
-.audit-table :deep(.el-table__header th) {
-  height: 44px;
-  color: var(--app-text-muted);
-  background: var(--app-panel-muted);
-  font-size: 12px;
-  font-weight: 760;
-}
-
-.audit-table :deep(.el-table__row) {
-  height: 58px;
-}
-
-.audit-table :deep(.el-table__body tr:last-child td.el-table__cell) {
-  border-bottom: 0;
-}
-
-.audit-user-cell {
-  display: inline-flex;
+.apple-search-group {
+  display: flex;
   align-items: center;
-  min-width: 0;
-  gap: 10px;
-}
-
-.audit-user-cell__avatar {
-  width: 32px;
-  height: 32px;
-  display: inline-grid;
-  flex: 0 0 32px;
-  place-items: center;
-  border-radius: 10px;
-  color: #ffffff;
-  background: linear-gradient(135deg, var(--app-primary), var(--app-success));
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.28),
-    0 6px 14px rgba(79, 124, 255, 0.18);
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.audit-user-cell strong {
-  overflow: hidden;
-  color: var(--app-text);
-  font-size: 14px;
-  font-weight: 760;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.audit-table-actions {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   gap: 8px;
 }
 
-.audit-table-actions :deep(.audit-action-button.el-button) {
-  min-width: 58px;
-  margin-left: 0;
+.apple-search-input {
+  width: 230px;
+  max-width: 100%;
+}
+
+.apple-primary-btn {
+  height: 36px;
+  padding: 0 17px;
+  border: 0;
   border-radius: 999px;
-  font-weight: 720;
+  background: var(--fg-accent, #2563eb);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    opacity 160ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.audit-table-actions :deep(.audit-action-button--approve.el-button) {
-  color: #ffffff !important;
-  border-color: var(--app-primary) !important;
-  background: var(--app-primary) !important;
-  box-shadow: 0 8px 16px rgba(79, 124, 255, 0.18);
+.apple-primary-btn:hover {
+  opacity: 0.92;
 }
 
-.audit-table-actions :deep(.audit-action-button--approve.el-button:hover),
-.audit-table-actions :deep(.audit-action-button--approve.el-button:focus) {
-  color: #ffffff !important;
-  border-color: var(--app-primary-strong) !important;
-  background: var(--app-primary-strong) !important;
+.apple-primary-btn:active {
+  transform: scale(0.96);
 }
 
-.audit-table-actions :deep(.audit-action-button--reject.el-button) {
-  color: #ffffff !important;
-  border-color: var(--app-danger) !important;
-  background: var(--app-danger) !important;
+/* ==================== 列表主体 ==================== */
+.apple-panel-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.audit-table-actions :deep(.audit-action-button--reject.el-button:hover),
-.audit-table-actions :deep(.audit-action-button--reject.el-button:focus) {
-  color: #ffffff !important;
-  border-color: var(--app-danger) !important;
-  background: color-mix(in srgb, var(--app-danger) 86%, #000000) !important;
+.apple-list-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
-.audit-action-empty {
-  color: var(--app-text-subtle);
+.apple-list-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: var(--audit-cols);
+  align-items: center;
+  gap: 14px;
+  padding: 15px 22px 13px;
+  border-bottom: 1px solid var(--fg-card-border);
+  background: var(--fg-glass-strong, #ffffff);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--fg-text-muted);
 }
 
-.audit-skeleton,
-.audit-empty {
-  padding: 36px 0;
+.apple-list-head .is-center {
+  text-align: center;
 }
 
-@media (max-width: 820px) {
+.apple-audit-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--audit-cols);
+  align-items: center;
+  gap: 14px;
+  padding: 14px 22px;
+  transition: background-color 140ms ease;
+}
+
+.apple-audit-row:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 0;
+  height: 1px;
+  background: var(--fg-card-border);
+  opacity: 0.7;
+}
+
+.apple-audit-row:hover {
+  background: var(--fg-accent-soft);
+}
+
+.apple-primary-text {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--fg-text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apple-cell-mono {
+  font-size: 13px;
+  color: var(--fg-text-sub);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apple-cell-muted {
+  color: var(--fg-text-muted);
+}
+
+.apple-cell-org {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.apple-org-primary {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--fg-text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apple-org-secondary {
+  font-size: 12px;
+  color: var(--fg-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apple-cell-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.apple-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.apple-dot--approved {
+  background: #10b981;
+}
+
+.apple-dot--pending {
+  background: #f59e0b;
+}
+
+.apple-dot--rejected {
+  background: #ef4444;
+}
+
+.apple-status-label {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--fg-text-sub);
+}
+
+.apple-cell-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.apple-action-approve,
+.apple-action-reject {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.apple-action-approve:active:not(:disabled),
+.apple-action-reject:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.apple-action-approve:disabled,
+.apple-action-reject:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.apple-action-approve {
+  color: var(--fg-accent);
+  background: var(--fg-accent-soft);
+}
+
+.apple-action-approve:hover:not(:disabled) {
+  color: #ffffff;
+  background: var(--fg-accent);
+}
+
+.apple-action-reject {
+  color: #ef4444;
+  background: transparent;
+}
+
+.apple-action-reject:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.apple-action-dash {
+  font-size: 14px;
+  color: var(--fg-text-muted);
+  opacity: 0.55;
+}
+
+/* ==================== 骨架屏 & 空状态 ==================== */
+.apple-empty-state {
+  flex: 1 1 auto;
+  min-height: 260px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  color: var(--fg-text-muted);
+}
+
+.apple-list-skeleton__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 22px;
+  border-bottom: 1px solid var(--fg-card-border);
+}
+
+.apple-list-skeleton__row:last-child {
+  border-bottom: 0;
+}
+
+.apple-list-skeleton__line {
+  flex: 1;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--fg-accent-soft);
+}
+
+.apple-list-skeleton__line--short {
+  flex: 0.6;
+}
+
+@media (max-width: 1120px) {
+  .apple-toolbar-actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 980px) {
   .account-audit-page {
-    padding: 18px;
+    height: auto;
+    overflow-y: auto;
   }
 
-  .audit-header,
-  .audit-toolbar {
-    align-items: stretch;
-    flex-direction: column;
+  .apple-panel {
+    height: auto;
   }
 
-  .audit-search {
-    width: 100%;
-    margin-left: 0;
-    flex: none;
+  .apple-list-head {
+    display: none;
   }
 
-  .audit-status-filter {
-    width: 100%;
-    flex: none;
+  .apple-audit-row {
+    grid-template-columns: 1fr auto;
+    gap: 8px 12px;
+    padding: 14px 16px;
   }
 
-  .audit-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .apple-audit-row:not(:last-child)::after {
+    left: 16px;
+    right: 16px;
   }
 
-  .audit-table-shell {
+  .apple-cell-status {
+    justify-content: flex-end;
+  }
+
+  .apple-cell-mono,
+  .apple-cell-org {
+    grid-column: 1 / -1;
+  }
+
+  .apple-cell-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .account-audit-page,
+  .account-audit-page--embedded {
+    gap: 16px;
+    padding: 16px 14px 24px;
+  }
+
+  .apple-segmented {
+    max-width: 100%;
     overflow-x: auto;
   }
-}
 
-@media (max-width: 520px) {
-  .audit-summary {
-    grid-template-columns: 1fr;
+  .apple-search-group {
+    width: 100%;
   }
 
-  .audit-panel {
-    padding: 12px;
+  .apple-search-input {
+    width: auto;
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apple-back-btn,
+  .apple-segmented__thumb,
+  .apple-segmented__item,
+  .apple-primary-btn,
+  .apple-audit-row,
+  .apple-action-approve,
+  .apple-action-reject {
+    transition: none;
   }
 }
 </style>
 
 <style>
-/* ==================== 深色模式适配 ==================== */
+.account-audit-page .apple-search-input .el-input__wrapper {
+  --el-input-text-color: var(--fg-text-main);
+  --el-input-placeholder-color: var(--fg-text-muted);
+  --el-input-icon-color: var(--fg-text-muted);
+  --el-input-clear-hover-color: var(--fg-text-main);
+  height: 36px;
+  border-radius: 999px;
+  padding: 0 14px;
+  background: var(--fg-card-bg);
+  box-shadow: 0 0 0 1px var(--fg-card-border) inset;
+  transition: box-shadow 180ms ease, background-color 180ms ease;
+}
 
-/* 确保无数据提示文字在深色模式下可见 */
-:root[data-theme='dark'] .account-audit-page .el-empty__description p {
-  color: var(--app-text-muted);
+.account-audit-page .apple-search-input .el-input__wrapper.is-focus {
+  background: var(--fg-glass-strong);
+  box-shadow:
+    0 0 0 1px var(--fg-accent) inset,
+    0 0 0 3px var(--fg-accent-soft);
+}
+
+:root[data-theme='dark'] .account-audit-page .apple-panel,
+:root.dark .account-audit-page .apple-panel {
+  background: var(--fg-glass-bg);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme='dark'] .account-audit-page .apple-segmented__thumb,
+:root.dark .account-audit-page .apple-segmented__thumb {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.36);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme='dark'] .account-audit-page .apple-primary-btn,
+:root.dark .account-audit-page .apple-primary-btn,
+:root[data-theme='dark'] .account-audit-page .apple-action-approve:hover:not(:disabled),
+:root.dark .account-audit-page .apple-action-approve:hover:not(:disabled) {
+  color: #0b1533;
 }
 </style>

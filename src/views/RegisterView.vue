@@ -1,93 +1,111 @@
 <template>
   <div class="auth-page">
+    <LoginWaveBackground />
+
     <main class="auth-card">
       <header class="auth-header">
         <h1>{{ isChangePassword ? '修改密码' : '注册账号' }}</h1>
-        <p>{{ isChangePassword ? '请填写账号信息并设置新密码' : '请填写用户信息完成注册' }}</p>
+        <p v-if="isChangePassword">填写账号信息并设置新密码</p>
       </header>
 
-      <el-form label-position="top" :model="form" autocomplete="off" @submit.prevent>
-        <el-form-item label="姓名" :required="!isChangePassword">
-          <el-input
-            v-model.trim="form.name"
-            v-bind="noAutofillAttrs('register_full_name')"
-            placeholder="请输入姓名"
-          />
-        </el-form-item>
-        <el-form-item label="身份证号" required>
-          <el-input
-            v-model.trim="form.idCard"
-            v-bind="noAutofillAttrs(inputName('identity_no'))"
-            placeholder="请输入身份证号"
-          />
-        </el-form-item>
-        <el-form-item label="手机号" :required="!isChangePassword">
-          <el-input
-            v-model.trim="form.phone"
-            v-bind="noAutofillAttrs('register_mobile_no')"
-            placeholder="请输入手机号"
-          />
-        </el-form-item>
-        <el-form-item label="单位" :required="!isChangePassword">
-          <el-input
-            v-model.trim="form.company"
-            v-bind="noAutofillAttrs('register_org_name')"
-            placeholder="请输入单位，如：南通市公安局"
-          />
-        </el-form-item>
-        <el-form-item label="部门" :required="!isChangePassword">
-          <el-input
-            v-model.trim="form.department"
-            v-bind="noAutofillAttrs('register_org_unit')"
-            placeholder="请输入部门，如：情报指挥中心"
-          />
-        </el-form-item>
-        <el-form-item :label="isChangePassword ? '新密码' : '密码'" required>
-          <el-input
-            v-model="form.password"
-            type="text"
-            v-bind="noAutofillAttrs(inputName('secret_value'))"
-            :input-style="passwordInputStyle(passwordVisible)"
-            :placeholder="isChangePassword ? '请输入新密码' : '请输入密码'"
-          >
-            <template #suffix>
-              <el-icon
-                class="password-toggle"
-                @mousedown.prevent
-                @click="passwordVisible = !passwordVisible"
-              >
-                <component :is="passwordVisible ? Hide : View" />
-              </el-icon>
-            </template>
-          </el-input>
-        </el-form-item>
-        <el-form-item :label="isChangePassword ? '确认新密码' : '确认密码'" required>
-          <el-input
-            v-model="confirmPassword"
-            type="text"
-            v-bind="noAutofillAttrs(inputName('secret_confirm_value'))"
-            :input-style="passwordInputStyle(confirmPasswordVisible)"
-            :placeholder="isChangePassword ? '请再次输入新密码' : '请再次输入密码'"
-          >
-            <template #suffix>
-              <el-icon
-                class="password-toggle"
-                @mousedown.prevent
-                @click="confirmPasswordVisible = !confirmPasswordVisible"
-              >
-                <component :is="confirmPasswordVisible ? Hide : View" />
-              </el-icon>
-            </template>
-          </el-input>
-        </el-form-item>
+      <el-form
+        class="auth-form"
+        label-position="top"
+        :model="form"
+        autocomplete="off"
+        @submit.prevent="handleSubmit"
+      >
+        <div class="register-grid">
+          <el-form-item label="姓名" :required="!isChangePassword">
+            <el-input
+              v-model.trim="form.name"
+              v-bind="noAutofillAttrs('register_full_name')"
+              placeholder="请输入姓名"
+            />
+          </el-form-item>
+
+          <el-form-item label="手机号" :required="!isChangePassword">
+            <el-input
+              v-model.trim="form.phone"
+              v-bind="noAutofillAttrs('register_mobile_no')"
+              placeholder="请输入手机号"
+            />
+          </el-form-item>
+
+          <el-form-item class="is-full" label="身份证号" required>
+            <el-input
+              v-model.trim="form.idCard"
+              v-bind="noAutofillAttrs(inputName('identity_no'))"
+              placeholder="请输入身份证号"
+            />
+          </el-form-item>
+
+          <el-form-item label="单位" :required="!isChangePassword">
+            <el-input
+              v-model.trim="form.company"
+              v-bind="noAutofillAttrs('register_org_name')"
+              placeholder="如：南通市公安局"
+            />
+          </el-form-item>
+
+          <el-form-item label="部门" :required="!isChangePassword">
+            <el-input
+              v-model.trim="form.department"
+              v-bind="noAutofillAttrs('register_org_unit')"
+              placeholder="如：情报指挥中心"
+            />
+          </el-form-item>
+
+          <el-form-item :label="isChangePassword ? '新密码' : '密码'" required>
+            <el-input
+              v-model="form.password"
+              type="text"
+              v-bind="noAutofillAttrs(inputName('secret_value'))"
+              :input-style="passwordInputStyle(passwordVisible)"
+              :placeholder="isChangePassword ? '请输入新密码' : '请输入密码'"
+            >
+              <template #suffix>
+                <el-icon
+                  class="password-toggle"
+                  @mousedown.prevent
+                  @click="passwordVisible = !passwordVisible"
+                >
+                  <component :is="passwordVisible ? Hide : View" />
+                </el-icon>
+              </template>
+            </el-input>
+          </el-form-item>
+
+          <el-form-item :label="isChangePassword ? '确认新密码' : '确认密码'" required>
+            <el-input
+              v-model="confirmPassword"
+              type="text"
+              v-bind="noAutofillAttrs(inputName('secret_confirm_value'))"
+              :input-style="passwordInputStyle(confirmPasswordVisible)"
+              :placeholder="isChangePassword ? '请再次输入新密码' : '请再次输入密码'"
+            >
+              <template #suffix>
+                <el-icon
+                  class="password-toggle"
+                  @mousedown.prevent
+                  @click="confirmPasswordVisible = !confirmPasswordVisible"
+                >
+                  <component :is="confirmPasswordVisible ? Hide : View" />
+                </el-icon>
+              </template>
+            </el-input>
+          </el-form-item>
+        </div>
+
+        <button type="submit" class="submit-btn" :disabled="loading">
+          <span>{{ loading ? '提交中...' : isChangePassword ? '保存新密码' : '立即注册' }}</span>
+        </button>
       </el-form>
 
-      <div class="auth-actions">
-        <el-button @click="router.push('/login')">返回登录</el-button>
-        <el-button type="primary" :loading="loading" @click="handleSubmit">
-          {{ isChangePassword ? '保存新密码' : '注册' }}
-        </el-button>
-      </div>
+      <p class="back-login-link">
+        已有账号？
+        <a href="#" @click.prevent="router.push('/login')">返回登录</a>
+      </p>
     </main>
   </div>
 </template>
@@ -97,6 +115,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Hide, View } from '@element-plus/icons-vue'
+import LoginWaveBackground from '@/components/login/LoginWaveBackground.vue'
 import { authApi } from '@/api/auth'
 import { validateIdCard, validatePasswordLength } from '@/utils/auth'
 
@@ -188,59 +207,233 @@ const handleSubmit = async () => {
 }
 </script>
 
-<style scoped>
+<style lang="scss" scoped>
 .auth-page {
-  min-height: 100vh;
+  position: relative;
+  isolation: isolate;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px;
-  background:
-    radial-gradient(circle at 20% 20%, var(--app-primary-softer), transparent 36%), var(--app-bg);
+  height: 100vh;
+  height: 100dvh;
+  padding: clamp(24px, 4vw, 48px) 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #f4f7fc;
+  color-scheme: light;
 }
 
 .auth-card {
-  width: min(520px, 100%);
-  padding: 32px;
-  border: 1px solid var(--app-border-hover);
-  border-radius: 20px;
-  background: var(--app-panel-elevated);
-  box-shadow: var(--app-shadow);
-  backdrop-filter: blur(18px);
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  margin: auto;
+  padding: clamp(28px, 3.6vw, 44px);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  border-radius: 26px;
+  background: rgba(244, 248, 255, 0.78);
+  color: #0f172a;
+  box-shadow:
+    0 24px 56px -18px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  animation: auth-arrive 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .auth-card {
+    background: rgba(255, 255, 255, 0.04);
+    -webkit-backdrop-filter: blur(22px) saturate(135%);
+    backdrop-filter: blur(22px) saturate(135%);
+  }
 }
 
 .auth-header {
   margin-bottom: 24px;
+  text-align: left;
+
+  h1 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  p {
+    margin: 6px 0 0;
+    color: #475569;
+    font-size: 14px;
+  }
 }
 
-.auth-header h1 {
-  margin: 0 0 8px;
-  color: var(--app-text);
-  font-size: 26px;
+.register-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 18px;
+  margin-bottom: 24px;
 }
 
-.auth-header p {
-  margin: 0;
-  color: var(--app-text-muted);
+.is-full {
+  grid-column: 1 / -1;
 }
 
-.auth-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 8px;
+.auth-page .auth-card .auth-form :deep(.el-form-item) {
+  margin-bottom: 0;
 }
 
-:deep(.el-form-item__label) {
-  color: var(--app-text);
+.auth-page .auth-card .auth-form :deep(.el-form-item__label) {
+  display: inline-flex;
+  align-items: center;
+  height: auto;
+  margin-bottom: 6px;
+  padding: 0;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.auth-page .auth-card .auth-form :deep(.el-input) {
+  width: 100%;
+}
+
+.auth-page .auth-card .auth-form :deep(.el-input__wrapper) {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.52);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65) inset;
+  transition:
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.auth-page .auth-card .auth-form :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.45) inset;
+}
+
+.auth-page .auth-card .auth-form :deep(.el-input__wrapper.is-focus) {
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 0 0 1px #2563eb inset,
+    0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.auth-page .auth-card .auth-form :deep(.el-input__inner) {
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.auth-page .auth-card .auth-form :deep(.el-input__inner::placeholder) {
+  color: #64748b;
+  opacity: 0.78;
 }
 
 .password-toggle {
   cursor: pointer;
-  color: var(--app-text-muted);
+  color: #64748b;
+  font-size: 16px;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: #2563eb;
+  }
 }
 
-.password-toggle:hover {
-  color: var(--app-text);
+.submit-btn {
+  display: flex;
+  width: 100%;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  box-shadow:
+    0 12px 26px -10px rgba(37, 99, 235, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.2s ease;
+
+  &:hover:not(:disabled) {
+    box-shadow:
+      0 16px 32px -8px rgba(37, 99, 235, 0.65),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+}
+
+.back-login-link {
+  margin: 22px 0 0;
+  color: #64748b;
+  font-size: 14px;
+  text-align: center;
+
+  a {
+    color: #2563eb;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+@keyframes auth-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .auth-card {
+    padding: 26px 20px;
+    border-radius: 22px;
+  }
+
+  .register-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-card {
+    animation: ui-fade-in 220ms ease-out both;
+  }
+
+  .submit-btn {
+    transition: none;
+  }
 }
 </style>

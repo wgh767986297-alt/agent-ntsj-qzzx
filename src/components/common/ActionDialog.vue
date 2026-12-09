@@ -380,7 +380,7 @@ onBeforeUnmount(() => {
 }
 
 /* ===== Dark mode overlay ===== */
-:global(:root[data-theme='dark']) .action-dialog-overlay {
+:global(:root[data-theme='dark'] .action-dialog-overlay) {
   background: rgba(0, 0, 0, 0.65);
 }
 </style>

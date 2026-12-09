@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ElButton,
@@ -9,11 +9,13 @@ import {
   ElIcon,
   ElInput,
   ElMessage,
+  ElSwitch,
 } from 'element-plus'
 import {
   Brush,
   Check,
   Close,
+  Connection,
   Hide,
   Lock,
   Monitor,
@@ -24,8 +26,16 @@ import {
 import { authApi } from '@/api/auth'
 import { useTheme, type ThemeMode } from '@/composables/useTheme'
 import { clearAuth, getStoredUserProfile, validatePasswordLength } from '@/utils/auth'
+import {
+  getDesktopPetConnectionStatus,
+  isDesktopPetLinkEnabled,
+  launchDesktopPet,
+  onDesktopPetConnectionChange,
+  setDesktopPetLinkEnabled,
+  type DesktopPetConnectionStatus,
+} from '@/utils/desktopPetBridge'
 
-type SettingsMenuId = 'appearance' | 'security'
+type SettingsMenuId = 'appearance' | 'companion' | 'security'
 
 const visible = defineModel<boolean>('visible', { default: false })
 const { themeMode, setThemeMode } = useTheme()
@@ -34,6 +44,12 @@ const activeMenu = ref<SettingsMenuId>('appearance')
 const savingPassword = ref(false)
 const passwordVisible = ref(false)
 const confirmPasswordVisible = ref(false)
+const desktopPetEnabled = ref(isDesktopPetLinkEnabled())
+const desktopPetStatus = ref<DesktopPetConnectionStatus>(getDesktopPetConnectionStatus())
+const stopConnectionListener = onDesktopPetConnectionChange((status) => {
+  desktopPetStatus.value = status
+})
+onUnmounted(stopConnectionListener)
 
 const userProfile = computed(() => getStoredUserProfile())
 const userLabel = computed(() => userProfile.value?.name || '当前用户')
@@ -55,6 +71,7 @@ watch(
   (nextVisible) => {
     if (nextVisible) {
       activeMenu.value = 'appearance'
+      desktopPetEnabled.value = isDesktopPetLinkEnabled()
       hydratePasswordForm()
     }
   },
@@ -75,6 +92,12 @@ const menuItems = computed(() => {
       icon: Brush,
     },
     {
+      id: 'companion',
+      label: '桌宠联动',
+      description: '同步问答动作',
+      icon: Connection,
+    },
+    {
       id: 'security',
       label: '账号安全',
       description: '修改登录密码',
@@ -87,10 +110,17 @@ const menuItems = computed(() => {
 
 const handleMenuClick = (id: SettingsMenuId) => {
   activeMenu.value = id
+  if (id === 'companion' && desktopPetEnabled.value) setDesktopPetLinkEnabled(true)
 }
 
 const closeSettings = () => {
   visible.value = false
+}
+
+const handleDesktopPetToggle = (enabled: boolean) => {
+  desktopPetEnabled.value = enabled
+  setDesktopPetLinkEnabled(enabled)
+  if (enabled && desktopPetStatus.value !== 'connected') launchDesktopPet()
 }
 
 const themeOptions: Array<{
@@ -224,7 +254,7 @@ const handleChangePassword = async () => {
               class="theme-card"
               :class="{ 'theme-card--active': themeMode === option.value }"
               type="button"
-              @click="setThemeMode(option.value)"
+              @click="setThemeMode(option.value, $event)"
             >
               <span class="theme-card__check">
                 <el-icon><Check /></el-icon>
@@ -248,6 +278,55 @@ const handleChangePassword = async () => {
               </span>
             </button>
           </div>
+        </template>
+
+        <template v-else-if="activeMenu === 'companion'">
+          <div class="settings-content__header">
+            <div>
+              <h2>桌宠联动</h2>
+              <p>控制 Web 问答与桌面萌宠之间的动作同步</p>
+            </div>
+          </div>
+
+          <div class="companion-panel">
+            <div class="companion-panel__copy">
+              <span class="companion-panel__icon">
+                <el-icon><Connection /></el-icon>
+              </span>
+              <span>
+                <span class="companion-panel__title">启用问答联动</span>
+                <span class="companion-panel__desc">
+                  开启后，桌宠会根据问候、研判和回答完成状态自动切换动作。
+                </span>
+              </span>
+            </div>
+            <el-switch
+              :model-value="desktopPetEnabled"
+              aria-label="启用桌宠问答联动"
+              @update:model-value="handleDesktopPetToggle"
+            />
+          </div>
+
+          <div v-if="desktopPetEnabled" class="companion-setup" aria-live="polite">
+            <p v-if="desktopPetStatus === 'connected'" class="companion-setup__status">
+              桌宠已连接，问答动作正在同步。
+            </p>
+            <template v-else>
+              <p class="companion-setup__status">
+                {{ desktopPetStatus === 'connecting' ? '正在检测桌宠…' : '尚未连接到桌宠。请确认程序已启动，并允许浏览器访问此设备。' }}
+              </p>
+              <div class="companion-setup__actions">
+                <el-button @click="launchDesktopPet">启动已安装桌宠</el-button>
+                <el-button type="primary" tag="a" href="/desktop-pet/setup.exe" download>
+                  下载桌宠安装包
+                </el-button>
+              </div>
+            </template>
+          </div>
+
+          <p class="companion-note">
+            关闭后将停止连接桌宠通信服务，桌宠恢复默认对讲机动作；桌宠程序本身不会退出。
+          </p>
         </template>
 
         <template v-else-if="activeMenu === 'security'">
@@ -656,6 +735,84 @@ const handleChangePassword = async () => {
   border: 1px solid var(--app-border);
   border-radius: 16px;
   background: var(--app-panel-muted);
+}
+
+.companion-panel {
+  min-height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px;
+  border: 1px solid var(--app-border);
+  border-radius: 16px;
+  background: var(--app-panel-muted);
+}
+
+.companion-panel__copy {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.companion-panel__icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: var(--app-primary);
+  background: var(--app-primary-soft);
+}
+
+.companion-panel__title,
+.companion-panel__desc {
+  display: block;
+}
+
+.companion-panel__title {
+  color: var(--app-text);
+  font-size: 15px;
+  font-weight: 760;
+}
+
+.companion-panel__desc,
+.companion-note {
+  color: var(--app-text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.companion-panel__desc {
+  margin-top: 3px;
+}
+
+.companion-note {
+  margin: 12px 2px 0;
+}
+
+.companion-setup {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  background: var(--app-panel-muted);
+}
+
+.companion-setup__status {
+  margin: 0;
+  color: var(--app-text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.companion-setup__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
 }
 
 .security-panel__summary {

@@ -41,13 +41,20 @@
   --app-primary-strong: #2563eb;
   --app-primary-soft: rgba(79, 124, 255, 0.12);
   --app-primary-softer: rgba(79, 124, 255, 0.08);
+  --grouped-sidebar-primary: #4f7cff;
+  --grouped-sidebar-primary-border: rgba(79, 124, 255, 0.3);
 
   /* -- 背景 -- */
-  --app-bg: #eef3f8;
-  --app-bg-gradient: linear-gradient(135deg, #f5f7fa 0%, #e9eef5 100%);
+  --app-bg: #eaf3ff;
+  --app-bg-gradient:
+    radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 86% 18%, rgba(59, 130, 246, 0.15) 0%, transparent 46%),
+    radial-gradient(circle at 50% 92%, rgba(14, 165, 233, 0.11) 0%, transparent 50%),
+    linear-gradient(160deg, #eff6ff 0%, #e5f1ff 48%, #ddeaff 100%);
   --app-panel: #ffffff;
   --app-panel-muted: #f8fafc;
   --app-panel-elevated: #ffffff;
+  --sidebar-panel: #ffffff;
   --app-hover: rgba(0, 0, 0, 0.04);
 
   /* -- 文字 -- */
@@ -150,7 +157,9 @@
 }
 
 /* ==================== 深色主题 — 深海科技蓝 ==================== */
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+:root.app-theme-dark,
+:root.dark {
   /* -- 语义色 -- */
   --color-background: #060e24;
   --color-background-soft: #0b1533;
@@ -165,6 +174,8 @@
   --app-primary-strong: #0088dd;
   --app-primary-soft: rgba(0, 170, 255, 0.14);
   --app-primary-softer: rgba(0, 170, 255, 0.08);
+  --grouped-sidebar-primary: #00aaff;
+  --grouped-sidebar-primary-border: rgba(0, 170, 255, 0.3);
 
   /* -- 青色强调（别名，与 primary 相同） -- */
   --app-accent: var(--app-primary);
@@ -175,11 +186,16 @@
   --app-skeleton-shimmer: rgba(219, 228, 239, 0.22);
 
   /* -- 背景 -- */
-  --app-bg: #0b1533;
-  --app-bg-gradient: linear-gradient(180deg, #080f28 0%, #0b1533 56%, #0e1a3c 100%);
+  --app-bg: #050811;
+  --app-bg-gradient:
+    radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.16) 0%, transparent 44%),
+    radial-gradient(circle at 86% 22%, rgba(14, 165, 233, 0.13) 0%, transparent 46%),
+    radial-gradient(circle at 50% 90%, rgba(99, 102, 241, 0.1) 0%, transparent 50%),
+    linear-gradient(180deg, #04070f 0%, #070d1b 55%, #091326 100%);
   --app-panel: #122248b3;
   /* --app-panel-muted: rgba(15, 28, 65, 0.88); */
   --app-panel-muted: rgba(18, 34, 72, 0.7);
+  --sidebar-panel: rgba(18, 34, 72, 0.7);
   --app-panel-elevated: rgba(20, 38, 78, 0.82);
   --app-hover: rgba(25, 45, 90, 0.6);
 
@@ -312,24 +328,38 @@ body {
   background: transparent;
 }
 
-/* ==================== 深色模式 — 全局覆盖 ==================== */
+/* ==================== 深色主题 — 全局覆盖 ==================== */
 
 /* --- 基础背景 & 文字 --- */
 :root[data-theme='dark'] body,
 :root[data-theme='dark'] #app,
 :root[data-theme='dark'] .app-container,
 :root[data-theme='dark'] .ai-assistant-app,
-:root[data-theme='dark'] .main-content,
-:root[data-theme='dark'] .chat-container,
-:root[data-theme='dark'] .messages-area,
-:root[data-theme='dark'] .function-bar,
-:root[data-theme='dark'] .input-area {
+:root.dark body,
+:root.dark #app,
+:root.dark .app-container,
+:root.dark .ai-assistant-app {
   color: var(--app-text);
   background: var(--app-bg);
 }
 
-:root[data-theme='dark'] .ai-assistant-app {
-  background: var(--app-bg-gradient);
+:root[data-theme='dark'] .main-content,
+:root[data-theme='dark'] .chat-container,
+:root[data-theme='dark'] .messages-area,
+:root[data-theme='dark'] .function-bar,
+:root[data-theme='dark'] .input-area,
+:root.dark .main-content,
+:root.dark .chat-container,
+:root.dark .messages-area,
+:root.dark .function-bar,
+:root.dark .input-area {
+  color: var(--app-text);
+  background: transparent;
+}
+
+:root[data-theme='dark'] .ai-assistant-app,
+:root.dark .ai-assistant-app {
+  background: var(--fg-bg-ambient, var(--app-bg-gradient));
 }
 
 /* --- 选中 & 滚动条 --- */
@@ -915,4 +945,825 @@ body {
 :root[data-theme='dark'] .el-skeleton__item {
   --el-skeleton-color: var(--app-skeleton-line-bg);
   --el-skeleton-to-color: var(--app-skeleton-shimmer);
+}
+
+/* ==================== 旗舰主题令牌与弧线切换过渡 ==================== */
+@property --arc-p {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  --vt-x: 50%;
+  --vt-y: 50%;
+  --vt-r: 300px;
+  --vt-end: 140vmax;
+  --arc-p: 0;
+}
+
+:root[data-theme='light'] {
+  --fg-canvas-bg: #e8f2ff;
+  --fg-bg-ambient:
+    radial-gradient(64% 58% at 12% 8%, rgba(56, 189, 248, 0.22) 0%, transparent 66%),
+    radial-gradient(56% 52% at 88% 14%, rgba(59, 130, 246, 0.2) 0%, transparent 64%),
+    radial-gradient(60% 54% at 50% 94%, rgba(14, 165, 233, 0.14) 0%, transparent 68%),
+    linear-gradient(155deg, #f0f7ff 0%, #e4f0ff 48%, #dbeafe 100%);
+  --fg-bg-dot: rgba(37, 99, 235, 0.065);
+  --fg-text-main: #0f172a;
+  --fg-text-sub: #334155;
+  --fg-text-muted: #64748b;
+  --fg-accent: #2563eb;
+  --fg-accent-2: #0284c7;
+  --fg-accent-soft: rgba(37, 99, 235, 0.1);
+  --fg-accent-glow: rgba(37, 99, 235, 0.24);
+  --fg-glass-bg: rgba(255, 255, 255, 0.72);
+  --fg-glass-strong: rgba(255, 255, 255, 0.88);
+  --fg-glass-border: rgba(148, 197, 255, 0.52);
+  --fg-glass-border-strong: rgba(59, 130, 246, 0.34);
+  --fg-glass-shadow:
+    0 20px 50px rgba(30, 64, 175, 0.09),
+    0 4px 14px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --fg-sidebar-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(240, 247, 255, 0.78) 100%);
+  --fg-sidebar-border: rgba(147, 197, 253, 0.48);
+  --fg-sidebar-shadow:
+    0 20px 44px rgba(30, 64, 175, 0.1),
+    0 2px 8px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --fg-card-bg: rgba(255, 255, 255, 0.78);
+  --fg-card-hover: rgba(255, 255, 255, 0.94);
+  --fg-card-border: rgba(148, 197, 255, 0.45);
+  --fg-popover-bg: rgba(255, 255, 255, 0.92);
+  --fg-popover-border: rgba(147, 197, 253, 0.56);
+  --fg-user-bubble: linear-gradient(135deg, #2563eb 0%, #1d4ed8 54%, #0284c7 100%);
+  --fg-user-bubble-shadow: 0 14px 32px rgba(37, 99, 235, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --fg-ai-card-bg: rgba(255, 255, 255, 0.78);
+  --fg-ai-card-border: rgba(148, 197, 255, 0.45);
+}
+
+:root[data-theme='dark'] {
+  --fg-canvas-bg: #050811;
+  --fg-bg-ambient:
+    radial-gradient(58% 52% at 15% 12%, rgba(59, 130, 246, 0.17) 0%, transparent 66%),
+    radial-gradient(54% 50% at 86% 20%, rgba(14, 165, 233, 0.14) 0%, transparent 64%),
+    radial-gradient(58% 50% at 50% 92%, rgba(99, 102, 241, 0.11) 0%, transparent 68%),
+    linear-gradient(180deg, #04070f 0%, #070d1c 56%, #091326 100%);
+  --fg-bg-dot: rgba(148, 163, 184, 0.075);
+  --fg-text-main: #f1f5f9;
+  --fg-text-sub: #cbd5e1;
+  --fg-text-muted: #94a3b8;
+  --fg-accent: #60a5fa;
+  --fg-accent-2: #38bdf8;
+  --fg-accent-soft: rgba(59, 130, 246, 0.16);
+  --fg-accent-glow: rgba(56, 189, 248, 0.28);
+  --fg-glass-bg: rgba(13, 21, 40, 0.74);
+  --fg-glass-strong: rgba(15, 24, 46, 0.9);
+  --fg-glass-border: rgba(148, 163, 184, 0.18);
+  --fg-glass-border-strong: rgba(96, 165, 250, 0.36);
+  --fg-glass-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.46),
+    0 4px 16px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --fg-sidebar-bg: linear-gradient(180deg, rgba(13, 20, 38, 0.84) 0%, rgba(9, 14, 28, 0.82) 100%);
+  --fg-sidebar-border: rgba(148, 163, 184, 0.15);
+  --fg-sidebar-shadow:
+    0 24px 54px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --fg-card-bg: rgba(16, 25, 48, 0.76);
+  --fg-card-hover: rgba(22, 34, 64, 0.9);
+  --fg-card-border: rgba(148, 163, 184, 0.16);
+  --fg-popover-bg: rgba(13, 20, 38, 0.94);
+  --fg-popover-border: rgba(96, 165, 250, 0.26);
+  --fg-user-bubble: linear-gradient(135deg, #2563eb 0%, #1e40af 58%, #0369a1 100%);
+  --fg-user-bubble-shadow: 0 14px 34px rgba(15, 23, 42, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  --fg-ai-card-bg: rgba(15, 23, 42, 0.72);
+  --fg-ai-card-border: rgba(148, 163, 184, 0.16);
+}
+
+:root[data-theme='light'] body,
+:root[data-theme='light'] #app,
+:root[data-theme='light'] .app-container {
+  background: var(--fg-canvas-bg);
+}
+
+:root[data-theme='dark'] body,
+:root[data-theme='dark'] #app,
+:root[data-theme='dark'] .app-container {
+  background: var(--fg-canvas-bg);
+}
+
+@keyframes ui-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ==================== Strata 径向弧线主题切换动画 ==================== */
+.theme-arc-halo {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 99999;
+  opacity: 0;
+  view-transition-name: theme-arc-halo;
+}
+
+.theme-arc-halo.is-sweeping {
+  background: radial-gradient(
+    circle at var(--vt-x, 50%) var(--vt-y, 50%),
+    transparent calc(var(--arc-p, 0) * var(--vt-end, 140vmax) - 120px),
+    rgba(56, 189, 248, 0.34) calc(var(--arc-p, 0) * var(--vt-end, 140vmax) - 36px),
+    rgba(191, 219, 254, 0.62) calc(var(--arc-p, 0) * var(--vt-end, 140vmax)),
+    rgba(59, 130, 246, 0.22) calc(var(--arc-p, 0) * var(--vt-end, 140vmax) + 26px),
+    transparent calc(var(--arc-p, 0) * var(--vt-end, 140vmax) + 64px)
+  );
+  animation: themeArcHaloSweep 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[data-theme-target='dark'] .theme-arc-halo.is-sweeping {
+  background: radial-gradient(
+    circle at var(--vt-x, 50%) var(--vt-y, 50%),
+    transparent calc(var(--arc-p, 0) * var(--vt-end, 140vmax) - 120px),
+    rgba(99, 102, 241, 0.38) calc(var(--arc-p, 0) * var(--vt-end, 140vmax) - 36px),
+    rgba(56, 189, 248, 0.62) calc(var(--arc-p, 0) * var(--vt-end, 140vmax)),
+    rgba(37, 99, 235, 0.25) calc(var(--arc-p, 0) * var(--vt-end, 140vmax) + 26px),
+    transparent calc(var(--arc-p, 0) * var(--vt-end, 140vmax) + 64px)
+  );
+}
+
+html.is-theme-sweeping *:not(.theme-arc-halo) {
+  transition: none !important;
+}
+
+::view-transition-group(root) {
+  animation-duration: 640ms;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  transform: none;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+  animation: themeArcReveal 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+::view-transition-group(theme-arc-halo) {
+  z-index: 99999;
+  animation: none;
+}
+
+::view-transition-old(theme-arc-halo) {
+  display: none;
+}
+
+::view-transition-new(theme-arc-halo) {
+  animation: none;
+  mix-blend-mode: screen;
+}
+
+@keyframes themeArcReveal {
+  0% {
+    clip-path: circle(0px at var(--vt-x) var(--vt-y));
+  }
+  100% {
+    clip-path: circle(var(--vt-end) at var(--vt-x) var(--vt-y));
+  }
+}
+
+@keyframes themeArcHaloSweep {
+  0% {
+    opacity: 0;
+    --arc-p: 0;
+  }
+  12% {
+    opacity: 0.94;
+  }
+  78% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    --arc-p: 1;
+  }
+}
+
+/* ==================== 全局 Symboolic 悬停提示样式（参考第一份旗舰设计） ==================== */
+:root,
+:root[data-theme='light'] {
+  --symboolic-tip-bg: #1e1b4b;
+  --symboolic-tip-text: #ffffff;
+}
+
+:root[data-theme='dark'],
+html[data-theme='dark'] {
+  --symboolic-tip-bg: #111428;
+  --symboolic-tip-text: #f8fafc;
+}
+
+.symboolic-action {
+  position: relative;
+}
+
+.symboolic-tip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  z-index: 9999;
+  width: max-content;
+  max-width: 90vw;
+  max-width: min(90vw, 560px);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--symboolic-tip-bg);
+  color: var(--symboolic-tip-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  opacity: 0;
+  pointer-events: none;
+  --tip-x: -50%;
+  --tip-y: 6px;
+  transform: translate(var(--tip-x), var(--tip-y));
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+  box-shadow:
+    0 10px 25px -4px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
+  text-align: center;
+  white-space: nowrap;
+}
+
+html[data-theme='light'] .symboolic-tip {
+  box-shadow:
+    0 10px 25px -4px rgba(30, 27, 75, 0.25),
+    0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.symboolic-action.tip-left > .symboolic-tip {
+  left: 0;
+  --tip-x: 0px;
+}
+
+.symboolic-action.tip-right > .symboolic-tip {
+  left: auto;
+  right: 0;
+  --tip-x: 0px;
+}
+
+.symboolic-action.tip-bottom > .symboolic-tip {
+  bottom: auto;
+  top: calc(100% + 10px);
+  --tip-y: -6px;
+}
+
+.symboolic-action:hover > .symboolic-tip {
+  --tip-y: 0px;
+  opacity: 1;
+}
+
+.symboolic-action:focus-visible > .symboolic-tip {
+  --tip-y: 0px;
+  opacity: 1;
+}
+
+.symboolic-action.has-portal-tip > .symboolic-tip {
+  visibility: hidden;
+}
+
+.symboolic-tip.symboolic-tip--portal {
+  position: fixed;
+  z-index: 10000;
+  right: auto;
+  bottom: auto;
+  --tip-y: 6px;
+  transform: translateY(var(--tip-y));
+}
+
+.symboolic-tip--portal.is-below {
+  --tip-y: -6px;
+}
+
+.symboolic-tip--portal.is-visible {
+  --tip-y: 0px;
+  opacity: 1;
+}
+
+/* 同步统一 Element Plus 悬浮提示样式 */
+.el-popper.is-dark,
+.el-popper.grouped-sidebar-tooltip,
+.el-popper.symboolic-el-tooltip {
+  background: var(--symboolic-tip-bg) !important;
+  color: var(--symboolic-tip-text) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 10px !important;
+  padding: 8px 14px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  box-shadow: 0 10px 25px -4px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-theme='light'] .el-popper.is-dark,
+html[data-theme='light'] .el-popper.grouped-sidebar-tooltip,
+html[data-theme='light'] .el-popper.symboolic-el-tooltip {
+  box-shadow: 0 10px 25px -4px rgba(30, 27, 75, 0.25) !important;
+}
+
+.el-popper.is-dark .el-popper__arrow,
+.el-popper.grouped-sidebar-tooltip .el-popper__arrow,
+.el-popper.symboolic-el-tooltip .el-popper__arrow {
+  display: none !important;
+}
+
+.symboolic-tooltip-enter-active,
+.symboolic-tooltip-leave-active,
+.el-popper.is-dark.el-fade-in-linear-enter-active,
+.el-popper.is-dark.el-fade-in-linear-leave-active {
+  transition:
+    opacity 180ms ease,
+    translate 180ms ease;
+}
+
+.symboolic-tooltip-enter-from,
+.symboolic-tooltip-leave-to,
+.el-popper.is-dark.el-fade-in-linear-enter-from,
+.el-popper.is-dark.el-fade-in-linear-leave-to {
+  opacity: 0;
+  translate: 0 6px;
+}
+
+.symboolic-tooltip-enter-from[data-popper-placement^='bottom'],
+.symboolic-tooltip-leave-to[data-popper-placement^='bottom'],
+.el-popper.is-dark.el-fade-in-linear-enter-from[data-popper-placement^='bottom'],
+.el-popper.is-dark.el-fade-in-linear-leave-to[data-popper-placement^='bottom'] {
+  translate: 0 -6px;
+}
+
+body.resizing-drawer {
+  cursor: ew-resize !important;
+  user-select: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .symboolic-tip {
+    transition: none !important;
+  }
+
+  .symboolic-tooltip-enter-active,
+  .symboolic-tooltip-leave-active,
+  .el-popper.is-dark.el-fade-in-linear-enter-active,
+  .el-popper.is-dark.el-fade-in-linear-leave-active {
+    transition: none !important;
+  }
+
+  .symboolic-tip.symboolic-tip--portal {
+    transform: none;
+    transition: opacity 120ms ease !important;
+  }
+}
+
+/* ==================== LeiBox Genie Menu 全局展开动效与浮层体系 ==================== */
+:root,
+:root[data-theme='light'] {
+  --genie-surface-bg: rgba(255, 255, 255, 0.96);
+  --genie-surface-border: rgba(15, 23, 42, 0.07);
+  --genie-surface-shadow:
+    0 18px 42px rgba(15, 23, 42, 0.1),
+    0 4px 12px rgba(15, 23, 42, 0.04);
+  --genie-hover-pill-bg: rgba(37, 99, 235, 0.09);
+  --genie-hover-pill-danger: rgba(239, 68, 68, 0.11);
+}
+
+:root[data-theme='dark'],
+html[data-theme='dark'] {
+  --genie-surface-bg: rgba(18, 22, 38, 0.94);
+  --genie-surface-border: rgba(255, 255, 255, 0.12);
+  --genie-surface-shadow:
+    0 22px 48px rgba(0, 0, 0, 0.48),
+    0 4px 12px rgba(0, 0, 0, 0.28);
+  --genie-hover-pill-bg: rgba(96, 165, 250, 0.16);
+  --genie-hover-pill-danger: rgba(239, 68, 68, 0.16);
+}
+
+/* 外层 Popper 保持透明与透视空间，避免覆盖 Popper.js 的 translate3d 定位 */
+.el-popper.genie-popper,
+.el-popper.el-select__popper {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  perspective: 900px;
+}
+
+.el-popper.genie-popper .el-popper__arrow,
+.el-popper.el-select__popper .el-popper__arrow {
+  display: none !important;
+}
+
+/* 统一 Genie 菜单卡片视觉 */
+.el-popper.genie-popper > .genie-menu-surface,
+.el-popper.el-select__popper > .el-select-dropdown {
+  position: relative;
+  border-radius: 22px !important;
+  padding: 8px !important;
+  background: var(--genie-surface-bg) !important;
+  border: 1px solid var(--genie-surface-border) !important;
+  box-shadow: var(--genie-surface-shadow) !important;
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  overflow: hidden;
+}
+
+.el-popper.el-select__popper > .el-select-dropdown {
+  padding: 6px !important;
+  border-radius: 18px !important;
+}
+
+.el-popper.el-select__popper .el-select-dropdown__list {
+  padding: 2px !important;
+}
+
+.el-popper.el-select__popper .el-select-dropdown__item {
+  border-radius: 11px !important;
+  margin: 1px 0;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.genie-menu-content {
+  position: relative;
+  will-change: opacity, filter;
+}
+
+/* 滑动悬浮胶囊（.genie-hover-pill） */
+.genie-hover-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 12px;
+  background: var(--genie-hover-pill-bg);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.2s ease,
+    height 0.2s ease,
+    opacity 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.genie-hover-pill.is-visible {
+  opacity: 1;
+}
+
+.genie-hover-pill.is-danger {
+  background: var(--genie-hover-pill-danger);
+}
+
+/* ==================== 非对称 3D 空间曲线 keyframes（470ms 开 / 175ms 收） ==================== */
+@keyframes genieCardOpenBottom {
+  0% {
+    opacity: 0;
+    border-radius: 28px;
+    transform: perspective(900px) translate3d(2px, -22px, -68px) rotateX(34deg) scale3d(0.46, 0.38, 1);
+  }
+  18% {
+    opacity: 0.94;
+    border-radius: 26px;
+    transform: perspective(900px) translate3d(1px, -12px, -32px) rotateX(24deg) scale3d(0.76, 0.72, 1);
+  }
+  38% {
+    opacity: 1;
+    border-radius: 24px;
+    transform: perspective(900px) translate3d(0, -3px, 2px) rotateX(12deg) scale3d(0.95, 0.91, 1);
+  }
+  60% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(0, 3px, 12px) rotateX(4deg) scale3d(0.99, 0.99, 1);
+  }
+  100% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(0, 0, 0) rotateX(0deg) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes genieCardCloseBottom {
+  0% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(0, 0, 0) rotateX(0deg) scale3d(1, 1, 1);
+  }
+  50% {
+    opacity: 0.78;
+    border-radius: 25px;
+    transform: perspective(900px) translate3d(1px, -10px, -24px) rotateX(20deg) scale3d(0.82, 0.76, 1);
+  }
+  100% {
+    opacity: 0;
+    border-radius: 28px;
+    transform: perspective(900px) translate3d(2px, -20px, -64px) rotateX(32deg) scale3d(0.44, 0.36, 1);
+  }
+}
+
+@keyframes genieCardOpenTop {
+  0% {
+    opacity: 0;
+    border-radius: 28px;
+    transform: perspective(900px) translate3d(2px, 22px, -68px) rotateX(-34deg) scale3d(0.46, 0.38, 1);
+  }
+  18% {
+    opacity: 0.94;
+    border-radius: 26px;
+    transform: perspective(900px) translate3d(1px, 12px, -32px) rotateX(-24deg) scale3d(0.76, 0.72, 1);
+  }
+  38% {
+    opacity: 1;
+    border-radius: 24px;
+    transform: perspective(900px) translate3d(0, 3px, 2px) rotateX(-12deg) scale3d(0.95, 0.91, 1);
+  }
+  60% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(0, -3px, 12px) rotateX(-4deg) scale3d(0.99, 0.99, 1);
+  }
+  100% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(0, 0, 0) rotateX(0deg) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes genieCardCloseTop {
+  0% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(0, 0, 0) rotateX(0deg) scale3d(1, 1, 1);
+  }
+  50% {
+    opacity: 0.78;
+    border-radius: 25px;
+    transform: perspective(900px) translate3d(1px, 10px, -24px) rotateX(-20deg) scale3d(0.82, 0.76, 1);
+  }
+  100% {
+    opacity: 0;
+    border-radius: 28px;
+    transform: perspective(900px) translate3d(2px, 20px, -64px) rotateX(-32deg) scale3d(0.44, 0.36, 1);
+  }
+}
+
+@keyframes genieCardOpenRight {
+  0% {
+    opacity: 0;
+    border-radius: 28px;
+    transform: perspective(900px) translate3d(-20px, 0, -68px) rotateY(-32deg) rotateX(10deg) scale3d(0.44, 0.42, 1);
+  }
+  18% {
+    opacity: 0.94;
+    border-radius: 26px;
+    transform: perspective(900px) translate3d(-10px, 0, -30px) rotateY(-22deg) rotateX(7deg) scale3d(0.75, 0.74, 1);
+  }
+  38% {
+    opacity: 1;
+    border-radius: 24px;
+    transform: perspective(900px) translate3d(-2px, 0, 2px) rotateY(-10deg) rotateX(3deg) scale3d(0.95, 0.93, 1);
+  }
+  60% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(3px, 0, 12px) rotateY(-3deg) rotateX(1deg) scale3d(0.99, 0.99, 1);
+  }
+  100% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) rotateX(0deg) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes genieCardCloseRight {
+  0% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) scale3d(1, 1, 1);
+  }
+  50% {
+    opacity: 0.78;
+    border-radius: 25px;
+    transform: perspective(900px) translate3d(-10px, 0, -24px) rotateY(-18deg) scale3d(0.82, 0.8, 1);
+  }
+  100% {
+    opacity: 0;
+    border-radius: 28px;
+    transform: perspective(900px) translate3d(-18px, 0, -64px) rotateY(-30deg) scale3d(0.44, 0.4, 1);
+  }
+}
+
+@keyframes genieCardOpenLeft {
+  0% {
+    opacity: 0;
+    border-radius: 28px;
+    transform: perspective(900px) translate3d(20px, 0, -68px) rotateY(32deg) rotateX(10deg) scale3d(0.44, 0.42, 1);
+  }
+  18% {
+    opacity: 0.94;
+    border-radius: 26px;
+    transform: perspective(900px) translate3d(10px, 0, -30px) rotateY(22deg) rotateX(7deg) scale3d(0.75, 0.74, 1);
+  }
+  38% {
+    opacity: 1;
+    border-radius: 24px;
+    transform: perspective(900px) translate3d(2px, 0, 2px) rotateY(10deg) rotateX(3deg) scale3d(0.95, 0.93, 1);
+  }
+  60% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(-3px, 0, 12px) rotateY(3deg) rotateX(1deg) scale3d(0.99, 0.99, 1);
+  }
+  100% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) rotateX(0deg) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes genieCardCloseLeft {
+  0% {
+    opacity: 1;
+    border-radius: 22px;
+    transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) scale3d(1, 1, 1);
+  }
+  50% {
+    opacity: 0.78;
+    border-radius: 25px;
+    transform: perspective(900px) translate3d(10px, 0, -24px) rotateY(18deg) scale3d(0.82, 0.8, 1);
+  }
+  100% {
+    opacity: 0;
+    border-radius: 28px;
+    transform: perspective(900px) translate3d(18px, 0, -64px) rotateY(30deg) scale3d(0.44, 0.4, 1);
+  }
+}
+
+@keyframes genieContentOpen {
+  0%,
+  10% {
+    opacity: 0;
+    filter: blur(9px);
+  }
+  64%,
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes genieContentClose {
+  0% {
+    opacity: 1;
+    filter: blur(0px);
+  }
+  45%,
+  100% {
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+
+/* Vue <Transition name="genie-menu"> 绑定到 .el-popper.genie-popper */
+.el-popper.genie-popper.genie-menu-enter-active {
+  transition: opacity 470ms linear;
+}
+
+.el-popper.genie-popper.genie-menu-leave-active {
+  transition: opacity 175ms linear;
+}
+
+.el-popper.genie-popper.genie-menu-enter-from,
+.el-popper.genie-popper.genie-menu-leave-to {
+  opacity: 1 !important;
+}
+
+.el-popper.genie-popper.genie-menu-enter-active > .genie-menu-surface {
+  transform-origin: center top;
+  animation: genieCardOpenBottom 470ms linear both;
+}
+
+.el-popper.genie-popper.genie-menu-leave-active > .genie-menu-surface {
+  transform-origin: center top;
+  animation: genieCardCloseBottom 175ms linear both;
+}
+
+.el-popper.genie-popper[data-popper-placement^='top'].genie-menu-enter-active > .genie-menu-surface {
+  transform-origin: center bottom;
+  animation: genieCardOpenTop 470ms linear both;
+}
+
+.el-popper.genie-popper[data-popper-placement^='top'].genie-menu-leave-active > .genie-menu-surface {
+  transform-origin: center bottom;
+  animation: genieCardCloseTop 175ms linear both;
+}
+
+.el-popper.genie-popper[data-popper-placement^='right'].genie-menu-enter-active > .genie-menu-surface {
+  transform-origin: left top;
+  animation: genieCardOpenRight 470ms linear both;
+}
+
+.el-popper.genie-popper[data-popper-placement^='right'].genie-menu-leave-active > .genie-menu-surface {
+  transform-origin: left top;
+  animation: genieCardCloseRight 175ms linear both;
+}
+
+.el-popper.genie-popper[data-popper-placement^='left'].genie-menu-enter-active > .genie-menu-surface {
+  transform-origin: right top;
+  animation: genieCardOpenLeft 470ms linear both;
+}
+
+.el-popper.genie-popper[data-popper-placement^='left'].genie-menu-leave-active > .genie-menu-surface {
+  transform-origin: right top;
+  animation: genieCardCloseLeft 175ms linear both;
+}
+
+.el-popper.genie-popper.genie-menu-enter-active .genie-menu-content {
+  animation: genieContentOpen 470ms linear both;
+}
+
+.el-popper.genie-popper.genie-menu-leave-active .genie-menu-content {
+  animation: genieContentClose 175ms linear both;
+}
+
+/* Element Plus <el-select> 下拉框统一采用 Genie Menu 3D 展开与收起 */
+.el-popper.el-select__popper.el-zoom-in-top-enter-active,
+.el-popper.el-select__popper.el-zoom-in-bottom-enter-active {
+  transition: opacity 470ms linear !important;
+  transform: none;
+}
+
+.el-popper.el-select__popper.el-zoom-in-top-leave-active,
+.el-popper.el-select__popper.el-zoom-in-bottom-leave-active {
+  transition: opacity 175ms linear !important;
+  transform: none;
+}
+
+.el-popper.el-select__popper.el-zoom-in-top-enter-from,
+.el-popper.el-select__popper.el-zoom-in-top-leave-to,
+.el-popper.el-select__popper.el-zoom-in-bottom-enter-from,
+.el-popper.el-select__popper.el-zoom-in-bottom-leave-to {
+  opacity: 1 !important;
+}
+
+.el-popper.el-select__popper.el-zoom-in-top-enter-active > .el-select-dropdown {
+  transform-origin: center top;
+  animation: genieCardOpenBottom 470ms linear both;
+}
+
+.el-popper.el-select__popper.el-zoom-in-top-leave-active > .el-select-dropdown {
+  transform-origin: center top;
+  animation: genieCardCloseBottom 175ms linear both;
+}
+
+.el-popper.el-select__popper.el-zoom-in-bottom-enter-active > .el-select-dropdown {
+  transform-origin: center bottom;
+  animation: genieCardOpenTop 470ms linear both;
+}
+
+.el-popper.el-select__popper.el-zoom-in-bottom-leave-active > .el-select-dropdown {
+  transform-origin: center bottom;
+  animation: genieCardCloseTop 175ms linear both;
+}
+
+.el-popper.el-select__popper.el-zoom-in-top-enter-active .el-select-dropdown__wrap,
+.el-popper.el-select__popper.el-zoom-in-bottom-enter-active .el-select-dropdown__wrap {
+  animation: genieContentOpen 470ms linear both;
+}
+
+.el-popper.el-select__popper.el-zoom-in-top-leave-active .el-select-dropdown__wrap,
+.el-popper.el-select__popper.el-zoom-in-bottom-leave-active .el-select-dropdown__wrap {
+  animation: genieContentClose 175ms linear both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el-popper.genie-popper > .genie-menu-surface,
+  .el-popper.genie-popper .genie-menu-content,
+  .el-popper.el-select__popper > .el-select-dropdown,
+  .el-popper.el-select__popper .el-select-dropdown__wrap,
+  .genie-hover-pill {
+    animation: none !important;
+    transition: none !important;
+  }
 }

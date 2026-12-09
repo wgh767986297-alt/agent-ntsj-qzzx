@@ -4,6 +4,7 @@ import type { Message, HistoryItem, PersonProfile } from '@/types/chat'
 import { chatServices } from '@/api/chat'
 import { applyStreamChunk, resetToolCallId } from '@/utils/streamChunkProcessor'
 import { getPersonProfileParser, resetPersonProfileParser } from '@/utils/personProfileParser'
+import { emitDesktopPetState, isDesktopPetGreeting } from '@/utils/desktopPetBridge'
 import { ElMessage } from 'element-plus'
 import {
   saveConversation,
@@ -22,6 +23,11 @@ export const useChatStore = defineStore('chat', () => {
   const isCompleteChat = ref(true)
   const currentHistoryId = ref<string | null>(null)
   const historyList = ref<HistoryItem[]>([])
+  const historyPage = ref(1)
+  const historyPageSize = 20
+  let historyRefreshId = 0
+  const historyHasMore = ref(true)
+  const historyLoadingMore = ref(false)
   const isLoading = ref(false)
   const isHistoryRefreshing = ref(false)
   const error = ref<string | null>(null)
@@ -223,9 +229,10 @@ export const useChatStore = defineStore('chat', () => {
       inputContent?: string
     }
   >()
+  const chatStateVersion = ref(0)
 
   // ✅ 新增：临时输入内容缓存（按对话 ID）
-  const tempInputs = new Map<string, string>()
+  const tempInputs = new Map<string, { text: string; quotes: string[] }>()
 
   // ✅ 获取当前对话的缓存数据
   const getCurrentChatState = () => {
@@ -243,6 +250,16 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   const isActiveHistory = (historyId: string) => currentHistoryId.value === historyId
+
+  const isHistoryProcessing = (historyId: string) => {
+    // Map 内部字段不是响应式数据，通过版本号同步后台会话的状态变化。
+    chatStateVersion.value
+    if (isActiveHistory(historyId)) {
+      return isTyping.value || isStreaming.value
+    }
+    const cached = chatCache.get(historyId)
+    return Boolean(cached?.isTyping || cached?.isStreaming)
+  }
 
   const updateCachedChatState = (
     historyId: string,
@@ -271,6 +288,7 @@ export const useChatStore = defineStore('chat', () => {
       if (partial.currentRequestType !== undefined)
         currentRequestType.value = partial.currentRequestType
     }
+    chatStateVersion.value++
   }
 
   // ✅ 保存当前对话到缓存池
@@ -322,15 +340,6 @@ export const useChatStore = defineStore('chat', () => {
     return currentUser.value
   }
 
-  // ✅ 生成对话标题
-  const generateTitle = () => {
-    const firstUserMsg = messages.value.find((m) => m.role === 'user')
-    if (firstUserMsg) {
-      return firstUserMsg.content.slice(0, 20) + (firstUserMsg.content.length > 20 ? '...' : '')
-    }
-    return '新对话'
-  }
-
   // 计算属性
   const generateTitleFromMessages = (messageList: Message[]) => {
     const firstUserMsg = messageList.find((m) => m.role === 'user')
@@ -349,19 +358,28 @@ export const useChatStore = defineStore('chat', () => {
     user: string,
     messageList: Message[],
   ) => {
-    if (messageList.length === 0) return
+    if (messageList.length === 0) return false
 
+    const title = generateTitleFromMessages(messageList)
     const now = Date.now()
-    await saveConversation({
+    const { saved } = await saveConversation({
       id: historyId,
       user,
-      title: generateTitleFromMessages(messageList),
+      title,
       messages: messageList,
       createdAt: now,
       updatedAt: now,
     })
+    if (!saved) return false
 
-    await refreshHistoryList()
+    upsertHistoryItem({
+      id: historyId,
+      title,
+      user,
+      messages: messageList,
+      updatedAt: now,
+    })
+    return true
   }
 
   const hasMessages = computed(() => messages.value.length > 0)
@@ -371,6 +389,7 @@ export const useChatStore = defineStore('chat', () => {
     try {
       if (abortController.value) {
         const stoppedHistoryId = currentHistoryId.value
+        const wasStreaming = isTyping.value || isStreaming.value
         abortController.value.abort()
         abortController.value = null
         isTyping.value = false
@@ -387,6 +406,11 @@ export const useChatStore = defineStore('chat', () => {
 
         // 重置请求类型
         currentRequestType.value = 'normal'
+        const lastAssistant = [...messages.value].reverse().find((m) => m.role === 'assistant')
+        if (lastAssistant && wasStreaming) lastAssistant.stopped = true
+        if (lastAssistant && lastAssistant.durationMs == null && lastAssistant.timestamp) {
+          lastAssistant.durationMs = Math.max(100, Date.now() - lastAssistant.timestamp)
+        }
         if (stoppedHistoryId) {
           updateCachedChatState(stoppedHistoryId, {
             isTyping: false,
@@ -395,8 +419,14 @@ export const useChatStore = defineStore('chat', () => {
             abortController: null,
             currentRequestType: 'normal',
           })
+          if (lastAssistant?.stopped) {
+            void saveConversationSnapshot(stoppedHistoryId, getUser(), messages.value)
+              .then(() => refreshHistoryList())
+              .catch(() => undefined)
+          }
         }
       }
+      emitDesktopPetState('idle')
     } catch {
       // 即使出错也要重置状态
       isTyping.value = false
@@ -404,6 +434,7 @@ export const useChatStore = defineStore('chat', () => {
       isCompleteChat.value = true
       abortController.value = null
       currentRequestType.value = 'normal'
+      emitDesktopPetState('idle')
     }
   }
 
@@ -416,10 +447,12 @@ export const useChatStore = defineStore('chat', () => {
       skill?: Message['skill']
       skills?: Message['skills']
       modelName?: string | null
+      warehouse?: Message['warehouse']
     } = {},
   ) => {
 
     if (!content.trim()) return
+    const isGreeting = isDesktopPetGreeting(content)
     isCompleteChat.value = false
 
     // ✅ 每次发消息都初始化解析器，由解析器通过内容模式匹配判断是否为人员档案
@@ -447,7 +480,7 @@ export const useChatStore = defineStore('chat', () => {
     if (messages.value.length === 0) {
       try {
         const now = Date.now()
-        await saveConversation({
+        const { saved } = await saveConversation({
           id: currentHistoryId.value,
           user,
           title: content,
@@ -455,9 +488,18 @@ export const useChatStore = defineStore('chat', () => {
           createdAt: now,
           updatedAt: now,
         })
-        // ✅ 立即刷新历史列表，让新对话出现在右侧
-        await refreshHistoryList()
+        if (saved) {
+          upsertHistoryItem({
+            id: currentHistoryId.value,
+            title: content,
+            user,
+            messages: [],
+            updatedAt: now,
+          })
+          void refreshHistoryList()
+        }
       } catch (err) {
+        console.error('历史对话创建失败，回答完成后将重试保存', err)
       }
     }
 
@@ -468,6 +510,7 @@ export const useChatStore = defineStore('chat', () => {
       timestamp: Date.now(),
       skill: options.skill,
       skills: options.skills,
+      warehouse: options.warehouse,
       files: uploadedFiles.value
         .filter((f) => f.status === 'success')
         .map((f) => ({
@@ -483,6 +526,7 @@ export const useChatStore = defineStore('chat', () => {
     isTyping.value = true
     isStreaming.value = true // ✅ 标记为正在流式传输
     error.value = null
+    emitDesktopPetState(isGreeting ? 'greeting' : 'thinking')
 
     // ✅ 在调用API前保存文件ID列表（仅包含成功上传的文件）
     const fileIds = uploadedFiles.value
@@ -493,6 +537,7 @@ export const useChatStore = defineStore('chat', () => {
     let isFirstChunk = true
 
     // ✅ 初始化消息结构
+    const streamStartPerf = typeof performance !== 'undefined' ? performance.now() : Date.now()
     messages.value.push({
       id: assistantMessageId,
       role: 'assistant',
@@ -504,6 +549,19 @@ export const useChatStore = defineStore('chat', () => {
       timestamp: Date.now(),
     })
 
+    const finalizeAssistantDuration = () => {
+      const nowPerf = typeof performance !== 'undefined' ? performance.now() : Date.now()
+      const elapsed = Math.max(100, Math.round(nowPerf - streamStartPerf))
+      const msgInTarget = targetMessages.find((m) => m.id === assistantMessageId)
+      if (msgInTarget && msgInTarget.durationMs == null) {
+        msgInTarget.durationMs = elapsed
+      }
+      const msgInCurrent = messages.value.find((m) => m.id === assistantMessageId)
+      if (msgInCurrent && msgInCurrent.durationMs == null) {
+        msgInCurrent.durationMs = elapsed
+      }
+    }
+
     saveCurrentChatToCache()
 
 
@@ -513,6 +571,7 @@ export const useChatStore = defineStore('chat', () => {
         requestHistoryId,
         fileIds, // 使用保存的文件ID列表
         options.modelName,
+        options.warehouse?.warehouse_id,
         (
           delta: string,
           type?: 'text' | 'thinking' | 'tool_call' | 'tool_result' | 'process_text',
@@ -526,7 +585,7 @@ export const useChatStore = defineStore('chat', () => {
           //   metadata,
           // )
 
-          if (!delta) return
+          if (!delta && type !== 'tool_call') return
 
           const msgIndex = targetMessages.findIndex((m) => m.id === assistantMessageId)
 
@@ -534,6 +593,7 @@ export const useChatStore = defineStore('chat', () => {
             if (isFirstChunk && delta.trim()) {
               updateCachedChatState(requestHistoryId, { isTyping: false })
               isFirstChunk = false
+              if (!isGreeting) emitDesktopPetState('answering')
               if (isActiveHistory(requestHistoryId)) {
                 clearUploadedFiles()
               }
@@ -564,7 +624,8 @@ export const useChatStore = defineStore('chat', () => {
           }
         },
         () => {
-          // ✅ 流式完成后停止档案激活状态（保留已解析数据）
+          // ✅ 流式完成后记录耗时并停止档案激活状态（保留已解析数据）
+          finalizeAssistantDuration()
           isPersonProfileActive.value = false
           updateCachedChatState(requestHistoryId, {
             isTyping: false,
@@ -573,13 +634,19 @@ export const useChatStore = defineStore('chat', () => {
             abortController: null,
             currentRequestType: 'normal',
           })
-          saveConversationSnapshot(requestHistoryId, user, targetMessages).catch((err) => {
-          })
+          emitDesktopPetState('idle')
+          saveConversationSnapshot(requestHistoryId, user, targetMessages)
+            .then(() => refreshHistoryList())
+            .catch((err) => {
+              console.error('历史对话保存或列表刷新失败', err)
+            })
         },
         (err: Error) => {
           // ✅ 检查是否是中止错误，如果是则不显示错误提示
           if (err.name === 'AbortError') {
+            finalizeAssistantDuration()
             isPersonProfileActive.value = false
+            emitDesktopPetState('idle')
             return
           }
 
@@ -599,6 +666,7 @@ export const useChatStore = defineStore('chat', () => {
             abortController: null,
             currentRequestType: 'normal',
           })
+          emitDesktopPetState('error')
         },
         (message: string, result?: any) => {
           sensitiveWarning.value = {
@@ -619,6 +687,7 @@ export const useChatStore = defineStore('chat', () => {
           abortController: null,
           currentRequestType: 'normal',
         })
+        emitDesktopPetState('idle')
         return
       }
 
@@ -637,10 +706,10 @@ export const useChatStore = defineStore('chat', () => {
         abortController: null,
         currentRequestType: 'normal',
       })
+      emitDesktopPetState('error')
     }
   }
   const autoSaveConversation = async () => {
-    // ✅ 修改条件：只要有消息就保存，不强制要求 currentHistoryId
     if (messages.value.length === 0) {
       return
     }
@@ -651,22 +720,7 @@ export const useChatStore = defineStore('chat', () => {
     }
 
     try {
-      const title = generateTitle()
-      const user = getUser()
-      const now = Date.now()
-
-      await saveConversation({
-        id: currentHistoryId.value,
-        user,
-        title,
-        messages: messages.value,
-        createdAt: now,
-        updatedAt: now,
-      })
-
-
-      // ✅ 刷新历史列表
-      await refreshHistoryList()
+      await saveConversationSnapshot(currentHistoryId.value, getUser(), messages.value)
     } catch (err) {
     }
   }
@@ -675,22 +729,9 @@ export const useChatStore = defineStore('chat', () => {
     if (messages.value.length > 0) {
       isLoading.value = true
       try {
-        // ✅ 调试：检查消息数据
-
-        const title = generateTitle()
-        const user = getUser()
-        const now = Date.now()
-
-        await saveConversation({
-          id: currentHistoryId.value || createHistoryId(),
-          user,
-          title,
-          messages: messages.value,
-          createdAt: now,
-          updatedAt: now,
-        })
-
-        ElMessage.success('对话已保存')
+        const historyId = currentHistoryId.value || createHistoryId()
+        const saved = await saveConversationSnapshot(historyId, getUser(), messages.value)
+        if (saved) ElMessage.success('对话已保存')
 
         // ✅ 保存到数据库后，从缓存池移除
         if (currentHistoryId.value && !isStreaming.value) {
@@ -727,35 +768,81 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   // ✅ 刷新历史列表 - 从 IndexedDB 读取
+  const toHistoryItem = (item: {
+    id: string
+    title: string
+    user?: string
+    messages?: Message[]
+    displayTime?: string
+    updatedAt?: number
+  }): HistoryItem => {
+    const timestamp = item.updatedAt ? new Date(item.updatedAt) : new Date()
+    const month = String(timestamp.getMonth() + 1).padStart(2, '0')
+    const day = String(timestamp.getDate()).padStart(2, '0')
+    const hours = String(timestamp.getHours()).padStart(2, '0')
+    const minutes = String(timestamp.getMinutes()).padStart(2, '0')
+    return {
+      id: item.id,
+      title: item.title,
+      date: item.displayTime || `${month}月${day}日 ${hours}:${minutes}`,
+      user: item.user,
+      messageCount: item.messages?.length || 0,
+    }
+  }
+
+  const upsertHistoryItem = (item: {
+    id: string
+    title: string
+    user?: string
+    messages?: Message[]
+    displayTime?: string
+    updatedAt?: number
+  }) => {
+    const historyItem = toHistoryItem(item)
+    const existingIndex = historyList.value.findIndex((history) => history.id === item.id)
+    if (existingIndex === -1) historyList.value.unshift(historyItem)
+    else historyList.value[existingIndex] = historyItem
+  }
+
   const refreshHistoryList = async () => {
+    const refreshId = ++historyRefreshId
     isLoading.value = true
     isHistoryRefreshing.value = true
     try {
-      const list = await getConversationList({ limit: 20 })
-
-      // ✅ 转换为 HistoryItem 格式
-      historyList.value = list.map((item: any) => {
-        const ts = item.updatedAt ? new Date(item.updatedAt) : new Date()
-        const month = String(ts.getMonth() + 1).padStart(2, '0')
-        const day = String(ts.getDate()).padStart(2, '0')
-        const hours = String(ts.getHours()).padStart(2, '0')
-        const minutes = String(ts.getMinutes()).padStart(2, '0')
-        const formattedDate = `${month}月${day}日 ${hours}:${minutes}`
-
-        return {
-          id: item.id,
-          title: item.title,
-          date: item.displayTime || formattedDate,
-          user: item.user,
-          messageCount: item.messages?.length || 0,
-        }
-      })
-
+      const { items, totalPage } = await getConversationList(1, historyPageSize)
+      if (refreshId !== historyRefreshId) return
+      historyPage.value = 1
+      historyList.value = items.map((item) => toHistoryItem(item))
+      historyHasMore.value = historyPage.value < totalPage
     } catch (err) {
-      historyList.value = []
     } finally {
-      isLoading.value = false
-      isHistoryRefreshing.value = false
+      if (refreshId === historyRefreshId) {
+        isLoading.value = false
+        isHistoryRefreshing.value = false
+      }
+    }
+  }
+
+  const loadMoreHistory = async () => {
+    if (historyLoadingMore.value || isHistoryRefreshing.value || !historyHasMore.value) return
+
+    historyLoadingMore.value = true
+    const refreshId = historyRefreshId
+    try {
+      const nextPage = historyPage.value + 1
+      const { items, totalPage } = await getConversationList(nextPage, historyPageSize)
+      if (refreshId !== historyRefreshId) return
+      const existingIds = new Set(historyList.value.map((item) => item.id))
+      const newItems = items
+        .filter((item) => !existingIds.has(item.id))
+        .map((item) => toHistoryItem(item))
+      historyList.value.push(...newItems)
+      historyPage.value = nextPage
+      historyHasMore.value = nextPage < totalPage
+    } catch {
+      // 保留已经加载的历史记录，允许用户再次滚动重试。
+    } finally {
+      historyLoadingMore.value = false
     }
   }
 
@@ -914,7 +1001,10 @@ export const useChatStore = defineStore('chat', () => {
     isLoading.value = true
     try {
       await deleteConversation(historyId)
-      await refreshHistoryList()
+      historyList.value = historyList.value.filter((history) => history.id !== historyId)
+      void refreshHistoryList()
+      removeChatFromCache(historyId)
+      tempInputs.delete(historyId)
 
       if (currentHistoryId.value === historyId) {
         clearMessages()
@@ -933,8 +1023,14 @@ export const useChatStore = defineStore('chat', () => {
   // ✅ 重命名历史对话
   const renameHistory = async (historyId: string, newTitle: string) => {
     try {
-      await updateConversation({ id: historyId, title: newTitle })
-      await refreshHistoryList()
+      const cachedMessages =
+        currentHistoryId.value === historyId
+          ? messages.value
+          : chatCache.get(historyId)?.messages
+      await updateConversation({ id: historyId, title: newTitle, messages: cachedMessages })
+      const history = historyList.value.find((item) => item.id === historyId)
+      if (history) history.title = newTitle
+      void refreshHistoryList()
       ElMessage.success('重命名成功')
     } catch (err) {
 
@@ -950,6 +1046,10 @@ export const useChatStore = defineStore('chat', () => {
     isCompleteChat,
     currentHistoryId,
     historyList,
+    historyPage,
+    historyPageSize,
+    historyHasMore,
+    historyLoadingMore,
     isLoading,
     isHistoryRefreshing,
     error,
@@ -964,11 +1064,13 @@ export const useChatStore = defineStore('chat', () => {
     saveAndClearMessages,
     autoSaveConversation,
     refreshHistoryList,
+    loadMoreHistory,
     loadHistory,
     createNewChat,
     clearMessages,
     deleteHistory,
     renameHistory,
+    upsertHistoryItem,
     generateUser,
     getUser,
     saveCurrentChatToCache,
@@ -985,5 +1087,6 @@ export const useChatStore = defineStore('chat', () => {
     setPersonProfile,
     clearPersonProfile,
     setPersonProfileActive,
+    isHistoryProcessing,
   }
 })

@@ -6,53 +6,53 @@
       'log-query-page--embedded': props.embedded,
     }"
   >
-    <header class="log-query-header">
-      <div class="log-query-title-group">
-        <button v-if="!props.embedded" class="log-query-back-link" type="button" @click="goBack">
-          <el-icon><ArrowLeft /></el-icon>
-          <span>返回</span>
-        </button>
-        <div class="log-query-title-row">
-          <span class="log-query-title-icon">
-            <el-icon><Tickets /></el-icon>
-          </span>
-          <div>
-            <h1>日志查询</h1>
-            <p>查询登录与对话日志</p>
-          </div>
+    <header class="apple-page-header">
+      <div class="apple-header-left">
+        <div class="apple-title-group">
+          <button v-if="!props.embedded" class="apple-back-btn" type="button" @click="goBack">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            <span>返回</span>
+          </button>
+          <h1>日志查询</h1>
+        </div>
+
+        <div ref="toggleTrackRef" class="apple-segmented" role="tablist" aria-label="日志类型">
+          <span
+            class="apple-segmented__thumb"
+            :style="indicatorStyle"
+            aria-hidden="true"
+          ></span>
+          <button
+            v-for="option in logTypeOptions"
+            :key="option.value"
+            :ref="(el) => setTabRef(option.value, el)"
+            role="tab"
+            class="apple-segmented__item"
+            :class="{ 'is-active': activeLogType === option.value }"
+            :aria-selected="activeLogType === option.value"
+            type="button"
+            @click="handleLogTypeChange(option.value)"
+          >
+            <span>{{ option.label }}</span>
+          </button>
         </div>
       </div>
-    </header>
 
-    <div class="log-query-toolbar">
-      <div class="log-type-toggle" role="group" aria-label="日志类型">
-        <button
-          v-for="option in logTypeOptions"
-          :key="option.value"
-          class="log-type-toggle__button"
-          :class="{ 'log-type-toggle__button--active': activeLogType === option.value }"
-          type="button"
-          @click="handleLogTypeChange(option.value)"
-        >
-          <el-icon><component :is="option.icon" /></el-icon>
-          <span>{{ option.label }}</span>
-        </button>
-      </div>
-
-      <div class="log-query-controls">
+      <div class="apple-header-filters">
         <el-input
           v-model="searchKeyword"
-          class="log-search-input"
+          class="apple-search-input"
           clearable
-          :prefix-icon="Search"
           :placeholder="searchPlaceholder"
           @keyup.enter="handleQuerySubmit"
+          @clear="handleQuerySubmit"
         />
 
         <el-date-picker
           v-model="dateRange"
-          class="log-date-range"
-          style="width: 16vw; max-width: 100%"
+          class="apple-date-range"
           type="daterange"
           start-placeholder="开始日期"
           end-placeholder="结束日期"
@@ -61,249 +61,246 @@
         />
 
         <div class="log-query-actions">
-          <el-button type="primary" :icon="Search" :loading="loading" @click="handleQuerySubmit">
-            查询
-          </el-button>
-          <el-button :icon="Refresh" @click="handleQueryReset">重置</el-button>
+          <button
+            type="button"
+            class="apple-primary-btn"
+            :disabled="loading"
+            @click="handleQuerySubmit"
+          >
+            {{ loading ? '搜索中' : '搜索' }}
+          </button>
+          <button
+            type="button"
+            class="apple-glass-btn"
+            :disabled="loading"
+            @click="handleQueryReset"
+          >
+            重置
+          </button>
         </div>
+
+        <UsageThemeToggle v-if="!props.embedded" />
       </div>
-    </div>
+    </header>
 
-    <section class="log-table-shell">
-      <div v-if="loading" class="table-skeleton" aria-busy="true" aria-label="日志查询中">
-        <div v-for="index in 8" :key="`log-loading-row-${index}`" class="table-skeleton__row">
-          <span></span>
-          <span></span>
-          <span></span>
-          <span></span>
-          <span></span>
-        </div>
-      </div>
-
-      <el-empty
-        v-else-if="pagedRows.length === 0"
-        class="log-table-empty"
-        description="暂无匹配日志"
-      />
-
-      <el-table
-        v-else-if="activeLogType === 'login'"
-        :data="pagedRows"
-        class="log-table"
-        row-key="id"
-        table-layout="fixed"
-      >
-        <el-table-column label="序号" type="index" width="76" align="center" />
-        <el-table-column prop="account" label="账号" min-width="190" show-overflow-tooltip />
-        <el-table-column prop="username" label="用户名" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="loginip" label="登录 IP" min-width="180" show-overflow-tooltip />
-        <el-table-column
-          prop="logindateText"
-          label="登录时间"
-          min-width="210"
-          show-overflow-tooltip
-        />
-        <el-table-column label="状态" min-width="120">
-          <template #default="{ row }">
-            <el-tag :type="row.status === '01' ? 'success' : 'danger'" size="small">
-              {{ formatStatus(row.status) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <el-table
-        v-else
-        :data="pagedRows"
-        class="log-table conversation-log-table"
-        row-key="id"
-        table-layout="auto"
-      >
-        <el-table-column label="序号" type="index" width="76" align="center" />
-        <el-table-column
-          prop="account"
-          label="账号/身份证号"
-          min-width="190"
-          show-overflow-tooltip
-        />
-        <el-table-column prop="title" label="对话标题" min-width="260" show-overflow-tooltip />
-        <el-table-column
-          prop="updateTimeText"
-          label="更新时间"
-          min-width="190"
-          show-overflow-tooltip
-        />
-        <el-table-column label="内容预览" min-width="420">
-          <template #default="{ row }">
-            <div class="conversation-summary">
-              <div class="conversation-summary__main">
-                <span class="conversation-summary__count">{{ row.messages.length }} 条消息</span>
-                <span class="conversation-summary__text">{{ row.contentPreview }}</span>
-              </div>
-              <el-button
-                class="conversation-preview-button"
-                :class="{
-                  'conversation-preview-button--active': isConversationDetailActive(row),
-                }"
-                size="small"
-                circle
-                :icon="ArrowRight"
-                aria-label="查看详情"
-                :aria-pressed="isConversationDetailActive(row)"
-                @click="openConversationDetail(row)"
-              />
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
-    </section>
-
-    <div class="log-pagination">
-      <el-pagination
-        v-model:current-page="currentPage"
-        v-model:page-size="pageSize"
-        :page-sizes="[10, 20, 50]"
-        :total="filteredRows.length"
-        layout="total, prev, pager, next"
-        background
-      />
-    </div>
-
-    <el-drawer
-      v-model="conversationDetailVisible"
-      class="conversation-detail-drawer"
-      direction="rtl"
-      size="min(600px, 42vw)"
-      :modal="false"
-      modal-class="conversation-detail-overlay"
-      :with-header="false"
-      :lock-scroll="false"
-      @closed="handleConversationDetailClosed"
+    <div
+      class="log-workspace"
+      :class="{ 'log-workspace--split': activeLogType === 'conversation' && conversationDetailVisible }"
     >
-      <section class="conversation-detail">
-        <header class="conversation-detail__header">
-          <div>
-            <h2>{{ selectedConversation?.title || '对话详情' }}</h2>
-            <p>
-              {{ selectedConversation?.account || '-' }}
-              <span v-if="selectedConversation?.updateTimeText">
-                · {{ selectedConversation.updateTimeText }}
-              </span>
-              <span v-if="selectedConversation?.ip"> · IP {{ selectedConversation.ip }} </span>
-            </p>
+      <main class="apple-panel">
+        <div class="apple-panel-body">
+          <div v-if="loading" class="apple-list-skeleton" aria-busy="true" aria-label="日志查询中">
+            <div v-for="index in 7" :key="`log-loading-row-${index}`" class="apple-list-skeleton__row">
+              <span class="apple-list-skeleton__line"></span>
+              <span class="apple-list-skeleton__line apple-list-skeleton__line--short"></span>
+              <span class="apple-list-skeleton__line"></span>
+              <span class="apple-list-skeleton__line apple-list-skeleton__line--short"></span>
+            </div>
           </div>
-          <el-button
-            class="conversation-detail__close"
-            text
-            circle
-            :icon="Close"
-            aria-label="关闭"
-            @click="closeConversationDetail"
-          />
-        </header>
 
-        <div class="conversation-detail__body">
-          <div v-if="!selectedConversation?.messages.length" class="conversation-preview__empty">
-            暂无可展示的对话内容
+          <div v-else-if="pagedRows.length === 0" class="apple-empty-state">
+            暂无匹配日志
           </div>
-          <template v-else>
+
+          <div v-else-if="activeLogType === 'login'" class="apple-list-scroll" role="list">
+            <div class="apple-list-head apple-list-head--login" aria-hidden="true">
+              <span>用户</span>
+              <span>账号</span>
+              <span>登录 IP</span>
+              <span>登录时间</span>
+            </div>
+
             <div
-              v-for="(message, index) in selectedConversation.messages"
-              :key="`${selectedConversation.id}-${index}`"
-              class="conversation-bubble-row"
-              :class="{
-                'conversation-bubble-row--user': message.role === 'user',
-                'conversation-bubble-row--assistant': message.role !== 'user',
-              }"
+              v-for="(row, index) in pagedRows as NormalizedLoginLog[]"
+              :key="row.id || index"
+              class="apple-log-row apple-log-row--login"
+              role="listitem"
             >
-              <div class="conversation-bubble">
-                <div
-                  v-if="message.thinkingBlocks.length || message.toolCallGroups.length"
-                  class="conversation-insight-list"
-                >
-                  <details
-                    v-for="(thinking, thinkingIndex) in message.thinkingBlocks"
-                    :key="`thinking-${thinkingIndex}`"
-                    class="conversation-insight conversation-insight--thinking"
-                  >
-                    <summary>
-                      <span>思考过程</span>
-                      <em>查看</em>
-                    </summary>
-                    <div
-                      class="conversation-insight__body markdown-body"
-                      v-html="renderConversationMarkdown(thinking.content)"
-                    ></div>
-                  </details>
+              <span class="apple-primary-text" :title="row.username || ''">{{ row.username || '-' }}</span>
+              <span class="apple-cell-mono" :title="row.account || ''">{{ row.account || '-' }}</span>
+              <span class="apple-cell-mono apple-cell-muted" :title="row.loginip || ''">{{ row.loginip || '-' }}</span>
+              <span class="apple-cell-mono apple-cell-muted" :title="row.logindateText || ''">{{ row.logindateText || '-' }}</span>
+            </div>
+          </div>
 
-                  <details
-                    v-for="(group, toolIndex) in message.toolCallGroups"
-                    :key="`tool-${toolIndex}`"
-                    class="conversation-insight conversation-insight--tool"
-                  >
-                    <summary>
-                      <span>{{ getToolDisplayName(group.toolCall.toolName) }}</span>
-                      <em>{{ group.toolResult ? '已完成' : '执行中' }}</em>
-                    </summary>
-                    <div class="conversation-insight__body">
-                      <div v-if="group.toolCall.toolArgs" class="conversation-tool-args">
-                        <strong>调用参数</strong>
-                        <pre>{{ formatToolArgs(group.toolCall.toolArgs) }}</pre>
-                      </div>
-                      <div
-                        v-if="group.toolCall.content"
-                        class="markdown-body"
-                        v-html="renderConversationMarkdown(group.toolCall.content)"
-                      ></div>
-                      <div v-if="group.toolResult" class="conversation-tool-result">
-                        <strong>返回结果</strong>
-                        <div
-                          class="markdown-body"
-                          v-html="renderConversationMarkdown(group.toolResult.content)"
-                        ></div>
-                      </div>
-                    </div>
-                  </details>
-                </div>
+          <div v-else class="apple-list-scroll" role="list">
+            <div class="apple-list-head apple-list-head--conv" aria-hidden="true">
+              <span>对话</span>
+              <span>账号</span>
+              <span>更新时间</span>
+              <span class="is-end">消息</span>
+            </div>
 
-                <div
-                  v-if="getMessageTextContent(message)"
-                  class="conversation-bubble__content markdown-body"
-                  v-html="renderConversationMarkdown(getMessageTextContent(message))"
-                ></div>
-                <div
-                  v-else-if="!message.thinkingBlocks.length && !message.toolCallGroups.length"
-                  class="conversation-bubble__content conversation-bubble__content--empty"
-                >
-                  -
-                </div>
+            <button
+              v-for="row in pagedRows as NormalizedConversationLog[]"
+              :key="row.id"
+              type="button"
+              class="apple-log-row apple-log-row--conv"
+              :class="{ 'is-selected': isConversationDetailActive(row) }"
+              @click="openConversationDetail(row)"
+            >
+              <div class="apple-conv-title-col">
+                <span class="apple-primary-text" :title="row.title">{{ row.title || '未知对话' }}</span>
+                <span v-if="!conversationDetailVisible" class="apple-conv-preview">
+                  {{ row.contentPreview }}
+                </span>
+              </div>
+              <span class="apple-cell-mono" :title="row.account">{{ row.account || '-' }}</span>
+              <span class="apple-cell-mono apple-cell-muted" :title="row.updateTimeText">{{ row.updateTimeText || '-' }}</span>
+              <div class="apple-conv-accessory">
+                <span>{{ row.messages.length }} 条</span>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div class="log-pagination">
+          <el-pagination
+            v-model:current-page="currentPage"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50]"
+            :total="filteredRows.length"
+            layout="total, prev, pager, next"
+            background
+          />
+        </div>
+      </main>
+
+      <Transition name="inspector-slide">
+        <aside
+          v-if="activeLogType === 'conversation' && conversationDetailVisible"
+          class="conversation-inspector"
+          aria-label="对话详情"
+        >
+          <header class="conversation-detail__header">
+            <div class="conversation-detail__title-block">
+              <h2>{{ selectedConversation?.title || '对话详情' }}</h2>
+              <div class="conversation-detail__meta">
+                <span>{{ selectedConversation?.account || '-' }}</span>
+                <span v-if="selectedConversation?.updateTimeText">
+                  {{ selectedConversation.updateTimeText }}
+                </span>
+                <span v-if="selectedConversation?.ip">
+                  {{ selectedConversation.ip }}
+                </span>
               </div>
             </div>
-          </template>
-        </div>
-      </section>
-    </el-drawer>
+            <button
+              type="button"
+              class="apple-close-circle"
+              aria-label="关闭"
+              @click="closeConversationDetail"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </header>
+
+          <div class="conversation-detail__body">
+            <div v-if="!selectedConversation?.messages.length" class="apple-empty-state">
+              暂无对话内容
+            </div>
+            <template v-else>
+              <div
+                v-for="(message, index) in selectedConversation.messages"
+                :key="`${selectedConversation.id}-${index}`"
+                class="apple-bubble-row"
+                :class="{
+                  'apple-bubble-row--user': message.role === 'user',
+                  'apple-bubble-row--assistant': message.role !== 'user',
+                }"
+              >
+                <div class="apple-bubble">
+                  <div
+                    v-if="message.thinkingBlocks.length || message.toolCallGroups.length"
+                    class="apple-insight-group"
+                  >
+                    <details
+                      v-for="(thinking, thinkingIndex) in message.thinkingBlocks"
+                      :key="`thinking-${thinkingIndex}`"
+                      class="apple-disclosure"
+                    >
+                      <summary>
+                        <span>思考过程</span>
+                        <em>展开</em>
+                      </summary>
+                      <div
+                        class="apple-disclosure__body markdown-body"
+                        v-html="renderConversationMarkdown(thinking.content)"
+                      ></div>
+                    </details>
+
+                    <details
+                      v-for="(group, toolIndex) in message.toolCallGroups"
+                      :key="`tool-${toolIndex}`"
+                      class="apple-disclosure"
+                    >
+                      <summary>
+                        <span>{{ getToolDisplayName(group.toolCall.toolName) }}</span>
+                        <em>{{ group.toolResult ? '已完成' : '执行中' }}</em>
+                      </summary>
+                      <div class="apple-disclosure__body">
+                        <div v-if="group.toolCall.toolArgs" class="conversation-tool-args">
+                          <strong>调用参数</strong>
+                          <pre>{{ formatToolArgs(group.toolCall.toolArgs) }}</pre>
+                        </div>
+                        <div
+                          v-if="group.toolCall.content"
+                          class="markdown-body"
+                          v-html="renderConversationMarkdown(group.toolCall.content)"
+                        ></div>
+                        <div v-if="group.toolResult" class="conversation-tool-result">
+                          <strong>返回结果</strong>
+                          <div
+                            class="markdown-body"
+                            v-html="renderConversationMarkdown(group.toolResult.content)"
+                          ></div>
+                        </div>
+                      </div>
+                    </details>
+                  </div>
+
+                  <div
+                    v-if="getMessageTextContent(message)"
+                    class="apple-bubble__content markdown-body"
+                    v-html="renderConversationMarkdown(getMessageTextContent(message))"
+                  ></div>
+                  <div
+                    v-else-if="!message.thinkingBlocks.length && !message.toolCallGroups.length"
+                    class="apple-bubble__content"
+                  >
+                    -
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </aside>
+      </Transition>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import {
-  ArrowLeft,
-  ArrowRight,
-  ChatLineRound,
-  Close,
-  Refresh,
-  Search,
-  Tickets,
-  UserFilled,
-} from '@element-plus/icons-vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import MarkdownIt from 'markdown-it'
 import DOMPurify from 'dompurify'
 import { normalizeStreamingMarkdown } from '@/utils/markdownStream'
 import { normalizeStreamingUrls } from '@/utils/markdownUrl'
+import UsageThemeToggle from '@/components/usage/UsageThemeToggle.vue'
+import {
+  ADMIN_PREVIEW_ENABLED,
+  previewConversationLogs,
+  previewLoginLogs,
+} from '@/utils/adminPreview'
+import { isAdminAccount } from '@/utils/auth'
 import {
   getConversationLogs,
   getLoginLogs,
@@ -311,9 +308,16 @@ import {
   type LoginLogItem,
 } from '@/api/logQuery'
 
-const props = withDefaults(defineProps<{ embedded?: boolean }>(), {
+const props = withDefaults(defineProps<{ embedded?: boolean; preview?: boolean }>(), {
   embedded: false,
+  preview: false,
 })
+const route = useRoute()
+const isPreviewMode = computed(
+  () =>
+    props.preview ||
+    (ADMIN_PREVIEW_ENABLED && route.query.demo === '1' && !isAdminAccount()),
+)
 
 type LogType = 'login' | 'conversation'
 
@@ -371,6 +375,33 @@ const pageSize = ref(10)
 const conversationDetailVisible = ref(false)
 const selectedConversation = ref<NormalizedConversationLog | null>(null)
 
+const toggleTrackRef = ref<HTMLElement | null>(null)
+const tabButtonRefs = new Map<LogType, HTMLButtonElement>()
+const indicatorStyle = ref<{ width: string; transform: string; opacity: number }>({
+  width: '0px',
+  transform: 'translate3d(0, 0, 0)',
+  opacity: 0,
+})
+let resizeObserver: ResizeObserver | null = null
+
+const setTabRef = (key: LogType, el: Element | ComponentPublicInstance | null) => {
+  if (el instanceof HTMLButtonElement) {
+    tabButtonRefs.set(key, el)
+  } else {
+    tabButtonRefs.delete(key)
+  }
+}
+
+const updateToggleIndicator = () => {
+  const activeEl = tabButtonRefs.get(activeLogType.value)
+  if (!activeEl) return
+  indicatorStyle.value = {
+    width: `${activeEl.offsetWidth}px`,
+    transform: `translate3d(${activeEl.offsetLeft}px, 0, 0)`,
+    opacity: 1,
+  }
+}
+
 const conversationMarkdown = new MarkdownIt({
   html: false,
   linkify: true,
@@ -385,32 +416,15 @@ conversationMarkdown.renderer.rules.link_open = function (tokens, idx, options, 
   return self.renderToken(tokens, idx, options)
 }
 
-const getTodayDateValue = () => {
-  const date = new Date()
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}${month}${day}`
-}
-
-const getDefaultLoginDateRange = (): [string, string] => {
-  const today = getTodayDateValue()
-  return [today, today]
-}
-
 const dateRange = ref<[string, string] | null>(null)
 
 const logTypeOptions = [
-  { value: 'login' as const, label: '登录日志', icon: UserFilled },
-  { value: 'conversation' as const, label: '对话日志', icon: ChatLineRound },
+  { value: 'login' as const, label: '登录日志' },
+  { value: 'conversation' as const, label: '对话日志' },
 ]
 
 const searchPlaceholder = computed(() =>
-  activeLogType.value === 'login' ? '输入账号、姓名或登录 IP' : '输入账号、身份证号或对话标题',
-)
-
-const currentRows = computed(() =>
-  activeLogType.value === 'login' ? loginRows.value : conversationRows.value,
+  activeLogType.value === 'login' ? '账号、姓名或 IP' : '账号或对话标题',
 )
 
 const filteredRows = computed(() => {
@@ -442,7 +456,7 @@ const pagedRows = computed(() => {
 })
 
 const goBack = () => {
-  router.push('/')
+  void router.push('/')
 }
 
 const formatBackendTime = (value?: string) => {
@@ -461,14 +475,6 @@ const formatBackendTime = (value?: string) => {
   }
 
   return text
-}
-
-const formatStatus = (status?: string) => {
-  const statusMap: Record<string, string> = {
-    '01': '成功',
-    '02': '失败',
-  }
-  return statusMap[status || ''] || status || '-'
 }
 
 const isTimeInRange = (value?: string) => {
@@ -776,7 +782,6 @@ const buildConversationQueryParams = () => {
 
   return {
     account: isAccountLike ? keyword : undefined,
-    title: keyword && !isAccountLike ? keyword : undefined,
     startTime: startDate ? `${startDate}000000` : undefined,
     endTime: endDate ? `${endDate}235959` : undefined,
   }
@@ -785,6 +790,14 @@ const buildConversationQueryParams = () => {
 const loadLogs = async () => {
   loading.value = true
   try {
+    if (isPreviewMode.value) {
+      if (activeLogType.value === 'login') {
+        loginRows.value = normalizeLoginRows(previewLoginLogs)
+      } else {
+        conversationRows.value = normalizeConversationRows(previewConversationLogs)
+      }
+      return
+    }
     if (activeLogType.value === 'login') {
       const rows = await getLoginLogs(buildLoginQueryParams())
       loginRows.value = normalizeLoginRows(rows)
@@ -814,13 +827,13 @@ const handleLogTypeChange = (type: LogType) => {
   searchKeyword.value = ''
   dateRange.value = null
   currentPage.value = 1
-  loadLogs()
+  void loadLogs()
 }
 
 const handleQuerySubmit = () => {
   closeConversationDetail()
   currentPage.value = 1
-  loadLogs()
+  void loadLogs()
 }
 
 const handleQueryReset = () => {
@@ -828,7 +841,7 @@ const handleQueryReset = () => {
   searchKeyword.value = ''
   dateRange.value = null
   currentPage.value = 1
-  loadLogs()
+  void loadLogs()
 }
 
 const openConversationDetail = (row: NormalizedConversationLog) => {
@@ -838,9 +851,6 @@ const openConversationDetail = (row: NormalizedConversationLog) => {
 
 const closeConversationDetail = () => {
   conversationDetailVisible.value = false
-}
-
-const handleConversationDetailClosed = () => {
   selectedConversation.value = null
 }
 
@@ -848,453 +858,473 @@ const isConversationDetailActive = (row: NormalizedConversationLog) => {
   return conversationDetailVisible.value && selectedConversation.value?.id === row.id
 }
 
-onMounted(() => {
-  loadLogs()
+watch(activeLogType, async () => {
+  await nextTick()
+  updateToggleIndicator()
+})
+
+onMounted(async () => {
+  await nextTick()
+  updateToggleIndicator()
+  if (typeof ResizeObserver !== 'undefined' && toggleTrackRef.value) {
+    resizeObserver = new ResizeObserver(() => {
+      updateToggleIndicator()
+    })
+    resizeObserver.observe(toggleTrackRef.value)
+  }
+  void loadLogs()
+})
+
+onUnmounted(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
 })
 </script>
 
 <style scoped>
 .log-query-page {
-  --detail-panel-width: min(600px, 42vw);
   width: 100%;
   height: 100vh;
   height: 100dvh;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  color: var(--app-text);
-  background: var(--app-bg-gradient);
+  gap: 20px;
+  padding: 24px 28px 14px;
+  color: var(--fg-text-main, var(--app-text));
+  background: var(--fg-canvas-bg, var(--app-bg));
+  background-image: var(--fg-bg-ambient, var(--app-bg-gradient));
   overflow: hidden;
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    'SF Pro Text',
+    'PingFang SC',
+    'Helvetica Neue',
+    sans-serif;
 }
 
-.log-query-page--detail-open .log-query-header,
-.log-query-page--detail-open .log-query-toolbar,
-.log-query-page--detail-open .log-table-shell,
-.log-query-page--detail-open .log-pagination {
-  width: calc(100vw - var(--detail-panel-width) - 48px);
-  max-width: none;
-  margin-left: 24px;
-  margin-right: auto;
+.log-query-page--embedded {
+  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 24px 28px 14px;
+  background: transparent;
+  background-image: none;
 }
 
-.log-query-header {
-  max-width: 1180px;
-  width: calc(100% - 48px);
-  margin: 28px auto 0;
+/* ==================== 顶部标题与操作栏（位于白色面板外上方） ==================== */
+.apple-page-header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  flex: 0 0 auto;
+  gap: 12px 16px;
+  flex-wrap: wrap;
 }
 
-.log-query-title-group {
+.log-workspace {
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  gap: 14px;
+  overflow: visible;
+}
+
+/* ==================== 列表白色玻璃面板（铺满剩余高度并与左侧导航底部对齐） ==================== */
+.apple-panel {
+  --login-cols: minmax(130px, 0.9fr) minmax(165px, 1.15fr) minmax(150px, 1fr) minmax(185px, 1.15fr);
+  --conv-cols: minmax(210px, 1.7fr) minmax(145px, 1fr) 170px 84px;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px;
+  border: 1px solid var(--fg-sidebar-border, var(--app-border));
+  background: var(--fg-glass-strong, rgba(255, 255, 255, 0.88));
+  box-shadow:
+    0 6px 20px rgba(30, 64, 175, 0.06),
+    0 1px 4px rgba(15, 23, 42, 0.03);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  isolation: isolate;
+  overflow: hidden;
 }
 
-.log-query-back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  border: 0;
-  color: var(--app-primary);
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.log-query-back-link .el-icon {
-  font-size: 23px;
-}
-
-.log-query-title-row {
+.apple-header-left {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-top: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
-.log-query-title-icon {
-  width: 42px;
-  height: 42px;
-  display: grid;
-  flex: 0 0 42px;
-  place-items: center;
-  border-radius: 12px;
-  color: var(--app-primary);
-  background: var(--app-primary-soft);
-  font-size: 20px;
-}
-
-.log-query-header h1 {
-  margin: 0;
-  color: var(--app-text);
-  font-size: 22px;
-  font-weight: 760;
-  letter-spacing: 0;
-}
-
-.log-query-header p {
-  margin: 5px 0 0;
-  color: var(--app-text-muted);
-  font-size: 14px;
-}
-
-.log-query-toolbar {
-  max-width: 1180px;
-  width: calc(100% - 48px);
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+.apple-title-group {
+  display: flex;
   align-items: center;
-  gap: 14px;
-  margin: 18px auto 0;
-  padding: 16px;
-  border: 1px solid var(--app-border);
-  border-radius: 16px;
-  background: var(--app-panel);
-  box-shadow: var(--app-shadow);
+  gap: 10px;
+  min-width: 0;
 }
 
-.log-type-toggle {
+.apple-back-btn {
   display: inline-flex;
-  padding: 4px;
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-  background: var(--app-panel-muted);
+  align-items: center;
+  gap: 3px;
+  height: 34px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-accent, #2563eb);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease;
 }
 
-.log-type-toggle__button {
-  min-width: 108px;
+.apple-back-btn:hover {
+  background: var(--fg-accent-soft);
+}
+
+.apple-page-header h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--fg-text-main);
+  white-space: nowrap;
+}
+
+.apple-header-filters {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ==================== 左侧分段切换 ==================== */
+.apple-segmented {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   height: 36px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--fg-card-border);
+  background: var(--fg-card-bg);
+}
+
+.apple-segmented__thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--fg-glass-strong, #ffffff);
+  border: 0.5px solid var(--fg-glass-border-strong);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  pointer-events: none;
+  transition:
+    transform 260ms cubic-bezier(0.25, 1, 0.5, 1),
+    width 240ms cubic-bezier(0.25, 1, 0.5, 1),
+    opacity 150ms ease;
+}
+
+.apple-segmented__item {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  height: 28px;
+  padding: 0 13px;
   border: 0;
-  border-radius: 9px;
-  color: var(--app-text-muted);
+  border-radius: 999px;
   background: transparent;
-  cursor: pointer;
+  color: var(--fg-text-muted);
   font: inherit;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 160ms ease;
 }
 
-.log-type-toggle__button--active {
-  color: var(--app-primary);
-  background: var(--app-panel);
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+.apple-segmented__item:hover {
+  color: var(--fg-text-main);
 }
 
-.log-query-controls {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) 280px auto;
-  align-items: center;
-  gap: 10px;
+.apple-segmented__item.is-active {
+  color: var(--fg-text-main);
+  font-weight: 650;
 }
 
-.log-search-input,
-.log-date-range {
-  width: 100%;
-  min-width: 0;
+.apple-search-input {
+  width: 185px;
+  max-width: 100%;
+  flex: 0 1 185px;
 }
 
-.log-date-range :deep(.el-range-input) {
-  min-width: 0;
-}
-
-.log-date-range :deep(.el-range__close-icon) {
-  flex: 0 0 auto;
+.apple-date-range {
+  width: 248px;
+  max-width: 248px;
+  flex: 0 0 248px;
 }
 
 .log-query-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
   white-space: nowrap;
 }
 
-.log-query-actions :deep(.el-button) {
-  border-radius: 8px;
-  font-weight: 650;
-}
-.log-table-shell {
-  max-width: 1180px;
-  width: calc(100% - 48px);
-  min-height: 0;
-  flex: 0 1 auto;
-  margin: 18px auto 0;
-  overflow-x: hidden;
-  overflow-y: hidden;
-  border: 1px solid var(--app-border);
-  border-radius: 16px;
-  background: var(--app-panel);
-  box-shadow: var(--app-shadow);
-}
-
-.log-table {
-  min-width: 0;
-  width: 100%;
-}
-
-.log-query-page--detail-open .log-table {
-  min-width: 0;
-}
-
-.log-table :deep(.el-table__inner-wrapper),
-.log-table :deep(.el-table__body-wrapper),
-.log-table :deep(.el-scrollbar__wrap) {
-  overflow-x: hidden !important;
-}
-
-.log-table :deep(.el-scrollbar__bar.is-horizontal) {
-  display: none !important;
-}
-
-.log-table :deep(.el-table__header th) {
-  color: var(--app-text);
-  background: var(--app-panel-muted);
-  font-weight: 760;
-}
-
-.log-table :deep(.el-table__body td) {
-  color: var(--app-text);
-}
-
-.log-table :deep(.cell) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.log-table :deep(.el-table__body tr:hover > td.el-table__cell) {
-  background: var(--app-primary-softer);
-}
-
-.conversation-summary {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.conversation-summary__main {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.conversation-summary__count {
-  flex: 0 0 auto;
-  padding: 3px 8px;
+.apple-primary-btn {
+  height: 36px;
+  padding: 0 17px;
+  border: 0;
   border-radius: 999px;
-  color: var(--app-primary);
-  background: var(--app-primary-soft);
-  font-size: 12px;
-  font-weight: 700;
+  background: var(--fg-accent, #2563eb);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    opacity 160ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.conversation-summary__text {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  color: var(--app-text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.apple-primary-btn:hover:not(:disabled) {
+  opacity: 0.92;
 }
 
-.conversation-summary :deep(.conversation-preview-button.el-button) {
-  --el-button-bg-color: var(--app-primary);
-  --el-button-border-color: var(--app-primary);
-  --el-button-hover-bg-color: var(--app-primary-strong);
-  --el-button-hover-border-color: var(--app-primary-strong);
-  --el-button-active-bg-color: var(--app-primary-strong);
-  --el-button-active-border-color: var(--app-primary-strong);
-  --el-button-text-color: #ffffff;
-  --el-button-hover-text-color: #ffffff;
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  overflow: visible;
-  color: #ffffff !important;
-  border-color: var(--app-primary) !important;
-  background: var(--app-primary) !important;
-  box-shadow: none !important;
-  font-weight: 650;
-  transition: none;
+.apple-primary-btn:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
-.conversation-summary :deep(.conversation-preview-button.el-button .el-icon) {
-  transform-origin: center;
-  transition: transform 0.18s ease;
+.apple-primary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-.conversation-summary :deep(.conversation-preview-button.el-button:hover),
-.conversation-summary :deep(.conversation-preview-button.el-button:focus) {
-  color: #ffffff !important;
-  border-color: var(--app-primary-strong) !important;
-  background: var(--app-primary-strong) !important;
-  box-shadow: none !important;
+.apple-glass-btn {
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid var(--fg-card-border);
+  background: var(--fg-card-bg);
+  color: var(--fg-text-main);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.conversation-summary :deep(.conversation-preview-button--active.el-button) {
-  --el-button-bg-color: var(--app-success);
-  --el-button-border-color: var(--app-success);
-  --el-button-hover-bg-color: var(--app-success);
-  --el-button-hover-border-color: var(--app-success);
-  --el-button-active-bg-color: var(--app-success);
-  --el-button-active-border-color: var(--app-success);
-  --el-button-text-color: #ffffff;
-  --el-button-hover-text-color: #ffffff;
-  color: #ffffff !important;
-  border-color: var(--app-success) !important;
-  background: var(--app-success) !important;
-  box-shadow: none !important;
+.apple-glass-btn:hover:not(:disabled) {
+  color: var(--fg-accent);
+  border-color: var(--fg-glass-border-strong);
+  background: var(--fg-card-hover);
 }
 
-.conversation-summary :deep(.conversation-preview-button--active.el-button:hover),
-.conversation-summary :deep(.conversation-preview-button--active.el-button:focus) {
-  color: #ffffff !important;
-  border-color: var(--app-success) !important;
-  background: var(--app-success) !important;
-  box-shadow: none !important;
+.apple-glass-btn:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
-.conversation-summary :deep(.conversation-preview-button--active.el-button .el-icon) {
-  transform: rotate(180deg);
+.apple-glass-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-.conversation-preview {
-  max-height: 520px;
-  display: grid;
-  gap: 12px;
-  padding: 18px 24px 20px;
-  overflow: auto;
-  background: var(--app-panel-muted);
-}
-
-.conversation-preview__empty {
-  padding: 18px;
-  border: 1px dashed var(--app-border);
-  border-radius: 12px;
-  color: var(--app-text-muted);
-  background: var(--app-panel);
-  text-align: center;
-}
-
-.conversation-bubble-row {
-  display: flex;
-}
-
-.conversation-bubble {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  padding: 11px 14px;
-  overflow: hidden;
-  border: 1px solid var(--app-border);
-  border-radius: 14px;
-  color: var(--app-text);
-  background: var(--app-panel);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
-}
-
-.conversation-bubble-row--user .conversation-bubble {
-  border-color: color-mix(in srgb, var(--app-primary) 28%, var(--app-border));
-  background: color-mix(in srgb, var(--app-primary) 9%, var(--app-panel));
-}
-
-.conversation-bubble__content {
-  min-width: 0;
-  max-width: 100%;
-  white-space: pre-wrap;
-  word-break: break-word;
-  overflow-wrap: anywhere;
-  line-height: 1.65;
-  font-size: 14px;
-}
-
-.conversation-insight-list + .conversation-bubble__content {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--app-border);
-}
-
-.conversation-bubble__content.markdown-body {
-  white-space: normal;
-}
-
-.conversation-bubble__content :deep(p) {
-  margin: 0 0 10px;
-}
-
-.conversation-bubble__content :deep(p:last-child) {
-  margin-bottom: 0;
-}
-
-.conversation-bubble__content :deep(pre) {
-  max-width: 100%;
-  overflow-x: hidden;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--app-panel-muted);
-  white-space: pre-wrap;
-  word-break: break-word;
-  overflow-wrap: anywhere;
-}
-
-.conversation-bubble__content :deep(code) {
-  word-break: break-word;
-  overflow-wrap: anywhere;
-}
-
-.conversation-bubble__content :deep(table) {
-  width: 100%;
-  max-width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  overflow: hidden;
-}
-
-.conversation-bubble__content :deep(th),
-.conversation-bubble__content :deep(td) {
-  padding: 6px 8px;
-  border: 1px solid var(--app-border);
-  word-break: break-word;
-  overflow-wrap: anywhere;
-}
-
-:global(.conversation-detail-drawer) {
-  height: 100vh;
-  height: 100dvh;
-  max-width: 100vw;
-  pointer-events: auto;
-}
-
-:global(.conversation-detail-overlay) {
-  pointer-events: none;
-}
-
-:global(.conversation-detail-drawer .el-drawer__body) {
-  height: 100%;
-  padding: 0;
-  background: var(--app-panel);
-  overflow: hidden;
-}
-
-.conversation-detail {
-  height: 100%;
+/* ==================== 列表主体 ==================== */
+.apple-panel-body {
   min-height: 0;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  color: var(--app-text);
+  overflow: hidden;
+}
+
+.apple-list-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.apple-list-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 22px 13px;
+  border-bottom: 1px solid var(--fg-card-border);
+  background: var(--fg-glass-strong, #ffffff);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--fg-text-muted);
+}
+
+.apple-list-head--login {
+  grid-template-columns: var(--login-cols);
+}
+
+.apple-list-head--conv {
+  grid-template-columns: var(--conv-cols);
+}
+
+.apple-list-head .is-end {
+  text-align: right;
+}
+
+.apple-log-row {
+  position: relative;
+  width: 100%;
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 22px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  transition: background-color 140ms ease;
+}
+
+.apple-log-row:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 0;
+  height: 1px;
+  background: var(--fg-card-border);
+  opacity: 0.7;
+}
+
+.apple-log-row--login {
+  grid-template-columns: var(--login-cols);
+}
+
+.apple-log-row--conv {
+  grid-template-columns: var(--conv-cols);
+  cursor: pointer;
+}
+
+.apple-log-row:hover {
+  background: var(--fg-accent-soft);
+}
+
+.apple-log-row--conv.is-selected {
+  background: var(--fg-accent-soft);
+}
+
+.apple-primary-text {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--fg-text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apple-cell-mono {
+  font-size: 13px;
+  color: var(--fg-text-sub);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apple-cell-muted {
+  color: var(--fg-text-muted);
+}
+
+.apple-conv-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.apple-conv-preview {
+  font-size: 12px;
+  color: var(--fg-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apple-conv-accessory {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--fg-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-log-row--conv.is-selected .apple-conv-accessory {
+  color: var(--fg-accent);
+}
+
+.log-pagination {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  padding: 11px 22px;
+  border-top: 1px solid var(--fg-card-border);
+}
+
+/* ==================== 右侧对话检查器（与面板等高同圆角） ==================== */
+.conversation-inspector {
+  flex: 0 0 min(480px, 43%);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px;
+  border: 1px solid var(--fg-sidebar-border, var(--app-border));
+  background: var(--fg-glass-strong, rgba(255, 255, 255, 0.92));
+  box-shadow:
+    0 6px 20px rgba(30, 64, 175, 0.06),
+    0 1px 4px rgba(15, 23, 42, 0.03);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.inspector-slide-enter-active,
+.inspector-slide-leave-active {
+  transition:
+    opacity 220ms ease,
+    transform 260ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.inspector-slide-enter-from,
+.inspector-slide-leave-to {
+  opacity: 0;
+  transform: translate3d(18px, 0, 0);
 }
 
 .conversation-detail__header {
@@ -1302,152 +1332,212 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--app-border);
-  background: var(--app-panel);
+  gap: 14px;
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--fg-card-border);
 }
 
-.conversation-detail__header > div {
+.conversation-detail__title-block {
   min-width: 0;
 }
 
 .conversation-detail__header h2 {
   margin: 0;
   overflow: hidden;
-  color: var(--app-text);
-  font-size: 18px;
-  font-weight: 780;
-  letter-spacing: 0;
-  line-height: 1.35;
+  color: var(--fg-text-main);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.conversation-detail__header p {
-  margin: 6px 0 0;
-  overflow: hidden;
-  color: var(--app-text-muted);
-  font-size: 13px;
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.conversation-detail__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--fg-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.conversation-detail__close {
+.apple-close-circle {
   flex: 0 0 auto;
-  color: var(--app-text-muted);
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--fg-card-border);
+  border-radius: 50%;
+  background: var(--fg-card-bg);
+  color: var(--fg-text-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.apple-close-circle:hover {
+  border-color: var(--fg-glass-border-strong);
+  color: var(--fg-text-main);
 }
 
 .conversation-detail__body {
   min-height: 0;
   min-width: 0;
   flex: 1 1 auto;
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  padding: 18px 20px 24px;
+  padding: 16px 18px 22px;
   overflow-x: hidden;
   overflow-y: auto;
-  background: var(--app-panel-muted);
 }
 
-.conversation-insight-list {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.conversation-insight {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--app-panel) 82%, transparent);
-}
-
-.conversation-insight summary {
-  min-width: 0;
+.apple-bubble-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 11px;
-  cursor: pointer;
-  list-style: none;
-  color: var(--app-text);
-  font-size: 13px;
-  font-weight: 720;
+  width: 100%;
 }
 
-.conversation-insight summary::-webkit-details-marker {
-  display: none;
+.apple-bubble-row--user {
+  justify-content: flex-end;
 }
 
-.conversation-insight summary::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  flex: 0 0 auto;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(-45deg);
-  transition: transform 0.18s ease;
-  opacity: 0.55;
+.apple-bubble-row--assistant {
+  justify-content: flex-start;
 }
 
-.conversation-insight[open] summary::before {
-  transform: rotate(45deg);
-}
-
-.conversation-insight summary span {
+.apple-bubble {
+  max-width: 88%;
   min-width: 0;
-  flex: 1 1 auto;
+  padding: 11px 15px;
+  border-radius: 18px;
+  font-size: 13.5px;
+  line-height: 1.6;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.conversation-insight summary em {
-  flex: 0 0 auto;
-  padding: 2px 7px;
-  border-radius: 999px;
-  color: var(--app-text-muted);
-  background: var(--app-panel-muted);
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 650;
+.apple-bubble-row--user .apple-bubble {
+  border-bottom-right-radius: 5px;
+  background: var(--fg-user-bubble);
+  color: #ffffff;
+  box-shadow: var(--fg-user-bubble-shadow);
 }
 
-.conversation-insight--thinking summary {
-  color: var(--app-primary);
-  background: var(--app-primary-softer);
+.apple-bubble-row--assistant .apple-bubble {
+  border-bottom-left-radius: 5px;
+  background: var(--fg-card-bg);
+  border: 1px solid var(--fg-card-border);
+  color: var(--fg-text-main);
 }
 
-.conversation-insight--tool summary {
-  color: var(--app-success);
-  background: var(--tc-green-bg);
-}
-
-.conversation-insight__body {
+.apple-bubble__content {
   min-width: 0;
   max-width: 100%;
-  padding: 11px;
-  border-top: 1px solid var(--app-border);
-  color: var(--app-text);
-  background: var(--app-panel);
+  white-space: pre-wrap;
   word-break: break-word;
   overflow-wrap: anywhere;
 }
 
-.conversation-insight__body :deep(pre),
+.apple-bubble__content.markdown-body {
+  white-space: normal;
+}
+
+.apple-bubble__content :deep(p) {
+  margin: 0 0 8px;
+}
+
+.apple-bubble__content :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.apple-bubble-row--user .apple-bubble__content :deep(a) {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.apple-bubble__content :deep(pre) {
+  max-width: 100%;
+  overflow-x: hidden;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--app-panel-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.apple-bubble__content :deep(code) {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.apple-bubble__content :deep(table) {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.apple-bubble__content :deep(th),
+.apple-bubble__content :deep(td) {
+  padding: 6px 8px;
+  border: 1px solid var(--fg-card-border);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.apple-insight-group {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.apple-disclosure {
+  border-radius: 12px;
+  background: var(--fg-glass-strong);
+  border: 1px solid var(--fg-card-border);
+  overflow: hidden;
+}
+
+.apple-disclosure summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 11px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg-text-main);
+}
+
+.apple-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.apple-disclosure summary em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-accent);
+}
+
+.apple-disclosure__body {
+  padding: 9px 11px;
+  border-top: 1px solid var(--fg-card-border);
+  font-size: 13px;
+  color: var(--fg-text-sub);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.apple-disclosure__body :deep(pre),
 .conversation-tool-args pre {
   max-width: 100%;
-  margin: 8px 0 0;
-  overflow-x: hidden;
-  padding: 10px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
   border-radius: 8px;
-  color: var(--app-text);
   background: var(--app-panel-muted);
   white-space: pre-wrap;
   word-break: break-word;
@@ -1456,105 +1546,236 @@ onMounted(() => {
 
 .conversation-tool-args,
 .conversation-tool-result {
-  min-width: 0;
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .conversation-tool-result {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--app-border);
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--fg-card-border);
 }
 
 .conversation-tool-args strong,
 .conversation-tool-result strong {
-  color: var(--app-text-muted);
   font-size: 12px;
-  font-weight: 760;
+  font-weight: 600;
+  color: var(--fg-text-muted);
 }
 
-.log-table-empty {
-  min-height: 320px;
+/* ==================== 骨架屏 & 空状态 ==================== */
+.apple-empty-state {
+  flex: 1 1 auto;
+  min-height: 240px;
   display: grid;
   place-items: center;
+  font-size: 14px;
+  color: var(--fg-text-muted);
 }
 
-.table-skeleton {
-  display: grid;
-}
-
-.table-skeleton__row {
-  height: 52px;
-  display: grid;
-  grid-template-columns: 70px 1fr 1.2fr 0.9fr 0.7fr;
-  align-items: center;
-  gap: 18px;
-  padding: 0 18px;
-  border-bottom: 1px solid var(--app-border);
-}
-
-.table-skeleton__row span {
-  height: 13px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--app-skeleton-line-bg);
-  position: relative;
-}
-
-.table-skeleton__row span::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, var(--app-skeleton-shimmer), transparent);
-  animation: table-loading-shimmer 1.15s infinite;
-}
-
-.log-pagination {
-  max-width: 1180px;
-  width: calc(100% - 48px);
+.apple-list-skeleton__row {
   display: flex;
-  justify-content: flex-end;
-  margin: 12px auto 22px;
-  flex: 0 0 auto;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 22px;
+  border-bottom: 1px solid var(--fg-card-border);
 }
 
-@keyframes table-loading-shimmer {
-  100% {
-    transform: translateX(100%);
+.apple-list-skeleton__row:last-child {
+  border-bottom: 0;
+}
+
+.apple-list-skeleton__line {
+  flex: 1;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--fg-accent-soft);
+}
+
+.apple-list-skeleton__line--short {
+  flex: 0.55;
+}
+
+@media (max-width: 1160px) {
+  .apple-header-filters {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 1080px) {
+  .conversation-inspector {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    bottom: 14px;
+    height: auto;
+    width: min(520px, calc(100vw - 28px));
+    z-index: 60;
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.28);
   }
 }
 
 @media (max-width: 980px) {
-  .log-query-toolbar {
-    grid-template-columns: 1fr;
+  .log-query-page {
+    height: auto;
+    overflow-y: auto;
   }
 
-  .log-query-controls {
-    grid-template-columns: 1fr;
+  .log-workspace,
+  .apple-panel {
+    height: auto;
+  }
+
+  .apple-list-head {
+    display: none;
+  }
+
+  .apple-log-row--login,
+  .apple-log-row--conv {
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+    padding: 14px 16px;
+  }
+
+  .apple-log-row--login > span:nth-child(2),
+  .apple-log-row--login > span:nth-child(3),
+  .apple-log-row--login > span:nth-child(4),
+  .apple-log-row--conv > span:nth-child(2),
+  .apple-log-row--conv > span:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .log-query-page,
+  .log-query-page--embedded {
+    gap: 16px;
+    padding: 16px 14px 24px;
+  }
+
+  .apple-search-input {
+    width: 100%;
+    flex: 1 1 100%;
   }
 
   .log-query-actions {
+    width: 100%;
     justify-content: flex-end;
   }
 }
 
-@media (max-width: 640px) {
-  .log-query-header,
-  .log-query-toolbar,
-  .log-table-shell,
-  .log-pagination {
-    width: calc(100% - 24px);
+@media (prefers-reduced-motion: reduce) {
+  .apple-back-btn,
+  .apple-segmented__thumb,
+  .apple-segmented__item,
+  .apple-primary-btn,
+  .apple-glass-btn,
+  .apple-log-row,
+  .apple-close-circle,
+  .inspector-slide-enter-active,
+  .inspector-slide-leave-active {
+    transition: none;
   }
+}
+</style>
 
-  .log-type-toggle {
-    width: 100%;
-  }
+<style>
+.log-query-page .apple-search-input .el-input__wrapper,
+.log-query-page .apple-date-range.el-range-editor.el-input__wrapper {
+  --el-input-text-color: var(--fg-text-main);
+  --el-input-placeholder-color: var(--fg-text-muted);
+  --el-input-icon-color: var(--fg-text-muted);
+  --el-input-clear-hover-color: var(--fg-text-main);
+  height: 36px;
+  border-radius: 999px;
+  background: var(--fg-card-bg);
+  box-shadow: 0 0 0 1px var(--fg-card-border) inset;
+  transition: box-shadow 180ms ease, background-color 180ms ease;
+}
 
-  .log-type-toggle__button {
-    flex: 1;
-    min-width: 0;
+.log-query-page .apple-search-input .el-input__wrapper {
+  padding: 0 14px;
+}
+
+.log-query-page .apple-date-range.el-range-editor.el-input__wrapper {
+  --el-date-editor-daterange-width: 248px;
+  width: 248px !important;
+  max-width: 100% !important;
+  flex: 0 0 248px !important;
+  padding: 0 11px;
+}
+
+.log-query-page .apple-date-range .el-range-input {
+  min-width: 0;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-text-main);
+}
+
+.log-query-page .apple-date-range .el-range-separator {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--fg-text-muted);
+}
+
+.log-query-page .apple-date-range .el-range__close-icon {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  .log-query-page .apple-date-range.el-range-editor.el-input__wrapper {
+    width: 100% !important;
+    flex: 1 1 100% !important;
   }
+}
+
+.log-query-page .apple-search-input .el-input__wrapper.is-focus,
+.log-query-page .apple-date-range.el-range-editor.el-input__wrapper.is-active {
+  background: var(--fg-glass-strong);
+  box-shadow:
+    0 0 0 1px var(--fg-accent) inset,
+    0 0 0 3px var(--fg-accent-soft);
+}
+
+.log-query-page .log-pagination .el-pagination {
+  --el-pagination-button-bg-color: var(--fg-card-bg);
+  --el-pagination-hover-color: var(--fg-accent);
+  --el-pagination-text-color: var(--fg-text-muted);
+  --el-pagination-button-color: var(--fg-text-sub);
+}
+
+.log-query-page .log-pagination .el-pagination.is-background .btn-prev,
+.log-query-page .log-pagination .el-pagination.is-background .btn-next,
+.log-query-page .log-pagination .el-pagination.is-background .el-pager li {
+  border-radius: 999px;
+}
+
+.log-query-page .log-pagination .el-pagination.is-background .el-pager li.is-active {
+  background-color: var(--fg-accent);
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .log-query-page .apple-panel,
+:root.dark .log-query-page .apple-panel,
+:root[data-theme='dark'] .log-query-page .conversation-inspector,
+:root.dark .log-query-page .conversation-inspector {
+  background: var(--fg-glass-bg);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme='dark'] .log-query-page .apple-segmented__thumb,
+:root.dark .log-query-page .apple-segmented__thumb {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.36);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme='dark'] .log-query-page .apple-primary-btn,
+:root.dark .log-query-page .apple-primary-btn,
+:root[data-theme='dark'] .log-query-page .log-pagination .el-pagination.is-background .el-pager li.is-active,
+:root.dark .log-query-page .log-pagination .el-pagination.is-background .el-pager li.is-active {
+  color: #0b1533;
 }
 </style>

@@ -1,0 +1,71 @@
+[
+  {
+    "delayMs": 1200,
+    "event": { "type": "thinking", "text": "🔍 先确认问题范围，只看周末未归档的巡查记录。" }
+  },
+  {
+    "delayMs": 1600,
+    "event": { "type": "thinking", "text": "\n\n需要把重复记录合并，再按照巡查日期整理。" }
+  },
+  {
+    "delayMs": 1600,
+    "event": {
+      "type": "tool_call",
+      "text": "查询演示知识库中的巡查记录。",
+      "tool_name": "search_demo_records",
+      "tool_id": "demo-search-01",
+      "tool_args": { "keyword": "周末巡查", "status": "未归档", "limit": 10 }
+    }
+  },
+  {
+    "delayMs": 2100,
+    "event": {
+      "type": "tool_result",
+      "text": "返回 3 条模拟记录：周六 2 条，周日 1 条。其中周六有 1 条重复。",
+      "tool_id": "demo-search-01"
+    }
+  },
+  {
+    "delayMs": 900,
+    "event": {
+      "type": "tool_call",
+      "text": "比对巡查日期和记录编号。",
+      "tool_name": "check_demo_duplicates",
+      "tool_id": "demo-check-02",
+      "tool_args": { "record_ids": ["SAT-01", "SAT-01", "SUN-01"] }
+    }
+  },
+  {
+    "delayMs": 1200,
+    "event": {
+      "type": "tool_result",
+      "text": "{\"duplicate_count\":1,\"remaining_count\":2,\"record_ids\":[\"SAT-01\",\"SUN-01\"],\"summary\":\"周六有一条重复记录，已合并。\"}",
+      "tool_id": "demo-check-02"
+    }
+  },
+  {
+    "delayMs": 1400,
+    "event": { "type": "process_text", "text": "📋 去重后剩下 2 条待归档记录。" }
+  },
+  {
+    "delayMs": 1100,
+    "event": { "type": "process_text", "text": "\n\n周六和周日各 1 条，可以分别列出。" }
+  },
+  {
+    "delayMs": 1700,
+    "event": { "type": "text", "text": "共有 **2 条待归档的模拟巡查记录**。\n\n" }
+  },
+  {
+    "delayMs": 900,
+    "event": { "type": "text", "text": "- 周六：东区例行巡查\n- 周日：西区例行巡查\n\n" }
+  },
+  {
+    "delayMs": 700,
+    "event": { "type": "text", "text": "<action cmd=\"InputChat\">按日期展开" }
+  },
+  {
+    "delayMs": 1300,
+    "event": { "type": "text", "text": "巡查详情</action>" }
+  },
+  { "delayMs": 300, "event": "[DONE]" }
+]

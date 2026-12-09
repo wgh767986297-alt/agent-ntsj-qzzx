@@ -264,83 +264,6 @@
                 </article>
               </div>
             </el-tab-pane>
-
-            <el-tab-pane label="知识库对话" name="chat">
-              <div class="kb-chat">
-                <div class="kb-chat__settings">
-                  <el-select
-                    v-model="kbChatWarehouseIds"
-                    multiple
-                    clearable
-                    collapse-tags
-                    collapse-tags-tooltip
-                    popper-class="knowledge-select-popper"
-                    placeholder="不选择则检索当前用户全部仓库"
-                  >
-                    <el-option
-                      v-for="warehouse in warehouses"
-                      :key="warehouse.warehouse_id"
-                      :label="warehouse.warehouse_name"
-                      :value="warehouse.warehouse_id"
-                    />
-                  </el-select>
-                  <el-input-number
-                    v-model="kbChatTopK"
-                    :min="1"
-                    :max="20"
-                    controls-position="right"
-                  />
-                  <el-button text :disabled="kbChatStreaming" @click="resetKnowledgeChat">
-                    新会话
-                  </el-button>
-                </div>
-
-                <div ref="kbChatMessagesRef" class="kb-chat__messages">
-                  <el-empty
-                    v-if="kbChatMessages.length === 0"
-                    description="暂无对话"
-                    :image-size="92"
-                  />
-                  <article
-                    v-for="message in kbChatMessages"
-                    :key="message.id"
-                    class="kb-chat-message"
-                    :class="`kb-chat-message--${message.role}`"
-                  >
-                    <strong>{{ message.role === 'user' ? '我' : '知识库助手' }}</strong>
-                    <p v-if="message.role === 'user'">
-                      {{ message.content }}
-                    </p>
-                    <div
-                      v-else
-                      class="kb-chat-message__markdown markdown-body"
-                      v-html="
-                        renderKnowledgeChatMarkdown(message.content || '检索并生成中...')
-                      "
-                    ></div>
-                  </article>
-                </div>
-
-                <div class="kb-chat__composer">
-                  <el-input
-                    v-model="kbChatInput"
-                    type="textarea"
-                    :rows="2"
-                    :autosize="{ minRows: 2, maxRows: 5 }"
-                    placeholder="输入需要结合知识库回答的问题"
-                    @keydown.enter.exact.prevent="sendKnowledgeChatMessage"
-                  />
-                  <el-button
-                    type="primary"
-                    :icon="kbChatStreaming ? undefined : Search"
-                    :disabled="!kbChatInput.trim() && !kbChatStreaming"
-                    @click="kbChatStreaming ? stopKnowledgeChat() : sendKnowledgeChatMessage()"
-                  >
-                    {{ kbChatStreaming ? '停止' : '发送' }}
-                  </el-button>
-                </div>
-              </div>
-            </el-tab-pane>
           </el-tabs>
 
           <div v-if="lastIngest" class="ingest-result">
@@ -354,7 +277,8 @@
     </main>
 
     <el-dialog
-      v-model="createDialogVisible"n
+      v-model="createDialogVisible"
+      n
       title="新建知识仓库"
       width="460px"
       class="knowledge-dialog"
@@ -442,14 +366,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Delete, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import MarkdownIt from 'markdown-it'
-import DOMPurify from 'dompurify'
-import { normalizeStreamingMarkdown } from '@/utils/markdownStream'
-import { normalizeStreamingUrls } from '@/utils/markdownUrl'
+
+const props = defineProps<{
+  embedded?: boolean
+}>()
 import {
   createWarehouse,
   deleteIngest,
@@ -460,7 +384,6 @@ import {
   listWarehouseIngests,
   listWarehouses,
   queryKnowledge,
-  sendKnowledgeChatStream,
   storeTextKnowledge,
   uploadKnowledgeFile,
   type KnowledgeChunkDetail,
@@ -473,7 +396,7 @@ import { getCurrentAccount } from '@/utils/auth'
 
 const router = useRouter()
 const userId = computed(() => getCurrentAccount() || 'anonymous')
-const isEmbedded = computed(() => window.self !== window.top)
+const isEmbedded = computed(() => props.embedded || window.self !== window.top)
 const warehouses = ref<KnowledgeWarehouse[]>([])
 const selectedWarehouseId = ref('')
 const warehouseLoading = ref(false)
@@ -493,12 +416,6 @@ const queryText = ref('')
 const topK = ref(5)
 const queryLoading = ref(false)
 const queryResults = ref<KnowledgeQueryResult[]>([])
-interface KnowledgeChatMessage {
-  id: string
-  role: 'user' | 'assistant'
-  content: string
-}
-
 interface NormalizedWarehouseEntry {
   rowKey: string
   title: string
@@ -520,14 +437,6 @@ const chunkDetail = ref<KnowledgeChunkDetail | null>(null)
 const ingestChunksDialogVisible = ref(false)
 const ingestChunksLoading = ref(false)
 const ingestChunks = ref<KnowledgeChunkDetail[]>([])
-const kbChatWarehouseIds = ref<string[]>([])
-const kbChatTopK = ref(5)
-const kbChatInput = ref('')
-const kbChatMessages = ref<KnowledgeChatMessage[]>([])
-const kbChatStreaming = ref(false)
-const kbChatMessagesRef = ref<HTMLDivElement | null>(null)
-const kbChatSessionId = ref('')
-let kbChatAbortController: AbortController | null = null
 const createForm = reactive({
   warehouse_name: '',
   description: '',
@@ -541,10 +450,6 @@ const resolvedFileKnowledgeName = computed(() => {
   return fileKnowledgeName.value.trim() || selectedFile.value?.name.trim() || ''
 })
 
-const createKnowledgeChatSessionId = () => {
-  const random = Math.random().toString(36).slice(2, 10)
-  return `kb-${userId.value}-${Date.now()}-${random}`
-}
 
 const getErrorMessage = (error: unknown, fallback: string) => {
   if (error && typeof error === 'object' && 'response' in error) {
@@ -555,61 +460,7 @@ const getErrorMessage = (error: unknown, fallback: string) => {
   return error instanceof Error ? error.message : fallback
 }
 
-const knowledgeChatMarkdown = new MarkdownIt({
-  html: false,
-  linkify: true,
-  typographer: true,
-  breaks: true,
-})
 
-knowledgeChatMarkdown.renderer.rules.link_open = function (tokens, idx, options, env, self) {
-  const token = tokens[idx]
-  token.attrSet('target', '_blank')
-  token.attrSet('rel', 'noopener noreferrer')
-  return self.renderToken(tokens, idx, options)
-}
-
-const renderKnowledgeChatMarkdown = (content: string): string => {
-  if (!content) return ''
-
-  const rendered = knowledgeChatMarkdown.render(
-    normalizeStreamingUrls(normalizeStreamingMarkdown(content)),
-  )
-
-  return DOMPurify.sanitize(rendered, {
-    ALLOWED_TAGS: [
-      'p',
-      'br',
-      'strong',
-      'em',
-      'u',
-      's',
-      'code',
-      'pre',
-      'blockquote',
-      'h1',
-      'h2',
-      'h3',
-      'h4',
-      'h5',
-      'h6',
-      'ul',
-      'ol',
-      'li',
-      'table',
-      'thead',
-      'tbody',
-      'tr',
-      'th',
-      'td',
-      'a',
-      'span',
-    ],
-    ALLOWED_ATTR: ['href', 'title', 'class', 'target', 'rel'],
-    FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input'],
-    FORBID_ATTR: ['onload', 'onclick', 'onmouseover'],
-  })
-}
 
 const normalizeWarehouseEntries = (entries: KnowledgeIngestEntry[]): NormalizedWarehouseEntry[] => {
   return entries.map((entry, index) => {
@@ -656,9 +507,6 @@ const loadWarehouses = async () => {
     warehouses.value = response.items || []
     if (!selectedWarehouseId.value && warehouses.value.length) {
       selectedWarehouseId.value = warehouses.value[0].warehouse_id
-    }
-    if (kbChatWarehouseIds.value.length === 0 && selectedWarehouseId.value) {
-      kbChatWarehouseIds.value = [selectedWarehouseId.value]
     }
     if (selectedWarehouseId.value) {
       await refreshSelectedWarehouse()
@@ -827,94 +675,6 @@ const handleQuery = async () => {
   }
 }
 
-const scrollKnowledgeChatToBottom = async () => {
-  await nextTick()
-  if (kbChatMessagesRef.value) {
-    kbChatMessagesRef.value.scrollTop = kbChatMessagesRef.value.scrollHeight
-  }
-}
-
-const resetKnowledgeChat = () => {
-  stopKnowledgeChat()
-  kbChatMessages.value = []
-  kbChatSessionId.value = createKnowledgeChatSessionId()
-}
-
-const stopKnowledgeChat = () => {
-  if (kbChatAbortController) {
-    kbChatAbortController.abort()
-    kbChatAbortController = null
-  }
-  kbChatStreaming.value = false
-}
-
-const sendKnowledgeChatMessage = async () => {
-  const query = kbChatInput.value.trim()
-  if (!query || kbChatStreaming.value) return
-
-  if (!kbChatSessionId.value) {
-    kbChatSessionId.value = createKnowledgeChatSessionId()
-  }
-
-  const userMessage: KnowledgeChatMessage = {
-    id: `${Date.now()}-user`,
-    role: 'user',
-    content: query,
-  }
-  const assistantMessage: KnowledgeChatMessage = {
-    id: `${Date.now()}-assistant`,
-    role: 'assistant',
-    content: '',
-  }
-
-  kbChatInput.value = ''
-  kbChatMessages.value.push(userMessage, assistantMessage)
-  const assistantMessageIndex = kbChatMessages.value.length - 1
-  kbChatStreaming.value = true
-  kbChatAbortController = new AbortController()
-  await scrollKnowledgeChatToBottom()
-
-  try {
-    await sendKnowledgeChatStream(
-      {
-        query,
-        session_id: kbChatSessionId.value,
-        images: [],
-        file_ids: [],
-        source: 'api',
-        user_id: userId.value,
-        warehouse_ids: kbChatWarehouseIds.value,
-        kb_top_k: kbChatTopK.value,
-      },
-      async (delta) => {
-        const currentAssistantMessage = kbChatMessages.value[assistantMessageIndex]
-        if (currentAssistantMessage) {
-          currentAssistantMessage.content += delta
-        }
-        await scrollKnowledgeChatToBottom()
-      },
-      () => {
-        kbChatStreaming.value = false
-        kbChatAbortController = null
-      },
-      (error) => {
-        assistantMessage.content = assistantMessage.content
-          ? `${assistantMessage.content}\n\n[错误] ${error.message}`
-          : `抱歉，知识库对话失败：${error.message}`
-        kbChatStreaming.value = false
-        kbChatAbortController = null
-      },
-      kbChatAbortController.signal,
-    )
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') return
-  } finally {
-    kbChatStreaming.value = false
-    kbChatAbortController = null
-    await scrollKnowledgeChatToBottom()
-  }
-}
-
 const openChunkDetail = async (knowledgeId: string) => {
   try {
     chunkDetail.value = await getChunkDetail(knowledgeId, userId.value)
@@ -975,12 +735,7 @@ const formatCreatedAt = (createdAt?: string | number) => {
 }
 
 onMounted(() => {
-  kbChatSessionId.value = createKnowledgeChatSessionId()
   loadWarehouses()
-})
-
-onUnmounted(() => {
-  stopKnowledgeChat()
 })
 </script>
 
@@ -1009,10 +764,10 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
-:global(:root[data-theme='light']) .knowledge-page,
-:global(body[data-theme='light']) .knowledge-page,
-:global(#app[data-theme='light']) .knowledge-page,
-:global(.app-theme-light) .knowledge-page {
+:global(:root[data-theme='light'] .knowledge-page),
+:global(body[data-theme='light'] .knowledge-page),
+:global(#app[data-theme='light'] .knowledge-page),
+:global(.app-theme-light .knowledge-page) {
   --knowledge-page-bg: linear-gradient(135deg, #f7f9fc 0%, #edf2f8 100%);
   --knowledge-panel-bg: #ffffff;
   --knowledge-muted-bg: #f8fafc;
@@ -1027,10 +782,10 @@ onUnmounted(() => {
   --knowledge-shadow: 0 18px 48px rgba(24, 39, 75, 0.12);
 }
 
-:global(:root[data-theme='dark']) .knowledge-page,
-:global(body[data-theme='dark']) .knowledge-page,
-:global(#app[data-theme='dark']) .knowledge-page,
-:global(.app-theme-dark) .knowledge-page {
+:global(:root[data-theme='dark'] .knowledge-page),
+:global(body[data-theme='dark'] .knowledge-page),
+:global(#app[data-theme='dark'] .knowledge-page),
+:global(.app-theme-dark .knowledge-page) {
   --knowledge-page-bg: var(--app-bg-gradient);
   --knowledge-panel-bg: var(--app-panel);
   --knowledge-muted-bg: var(--app-panel-muted);
@@ -1156,7 +911,6 @@ onUnmounted(() => {
   color: var(--app-text-subtle);
 }
 
-:global(.knowledge-select-popper.el-popper),
 :global(.knowledge-select-popper .el-select-dropdown) {
   color: var(--app-text);
   background: var(--app-panel);
@@ -1222,11 +976,8 @@ onUnmounted(() => {
   color: #f8fafc;
 }
 
-:global(:root[data-theme='dark'] .knowledge-select-popper.el-popper),
 :global(:root[data-theme='dark'] .knowledge-select-popper .el-select-dropdown),
-:global(body[data-theme='dark'] .knowledge-select-popper.el-popper),
 :global(body[data-theme='dark'] .knowledge-select-popper .el-select-dropdown),
-:global(.app-theme-dark .knowledge-select-popper.el-popper),
 :global(.app-theme-dark .knowledge-select-popper .el-select-dropdown) {
   color: #f8fafc;
   background: #111827;
@@ -1309,10 +1060,12 @@ onUnmounted(() => {
 .warehouse-panel,
 .knowledge-workbench {
   min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--knowledge-border);
   border-radius: 16px;
   background: var(--knowledge-panel-bg);
-  box-shadow: var(--knowledge-shadow);
 }
 
 .warehouse-panel {
@@ -1381,11 +1134,6 @@ onUnmounted(() => {
   font-size: 12px;
 }
 
-.knowledge-workbench {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
 
 .knowledge-empty {
   flex: 1;
@@ -1475,17 +1223,22 @@ onUnmounted(() => {
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .warehouse-detail {
+  flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding-top: 10px;
+  overflow: hidden;
 }
 
 .warehouse-detail__toolbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1511,12 +1264,16 @@ onUnmounted(() => {
 }
 
 .warehouse-detail__pagination {
+  flex-shrink: 0;
   display: flex;
   justify-content: flex-end;
 }
 
 .warehouse-detail__loading,
 .warehouse-entry-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1673,6 +1430,7 @@ onUnmounted(() => {
 }
 
 .query-form {
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: minmax(220px, 1fr) 128px auto;
   gap: 12px;
@@ -1680,6 +1438,9 @@ onUnmounted(() => {
 }
 
 .query-results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1720,111 +1481,6 @@ onUnmounted(() => {
 
 .query-result__actions {
   margin-top: 10px;
-}
-
-.kb-chat {
-  height: 100%;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  padding-top: 10px;
-}
-
-.kb-chat__settings {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) 128px auto;
-  gap: 12px;
-  align-items: center;
-}
-
-.kb-chat__messages {
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--knowledge-border);
-  border-radius: 12px;
-  background: var(--knowledge-muted-bg);
-}
-
-.kb-chat-message {
-  max-width: min(760px, 92%);
-  padding: 12px 14px;
-  border: 1px solid var(--knowledge-border);
-  border-radius: 12px;
-  background: var(--knowledge-panel-bg);
-}
-
-.kb-chat-message--user {
-  align-self: flex-end;
-  color: white;
-  border-color: var(--knowledge-primary);
-  background: var(--knowledge-primary);
-}
-
-.kb-chat-message--assistant {
-  align-self: flex-start;
-}
-
-.kb-chat-message strong {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 12px;
-  font-weight: 760;
-}
-
-.kb-chat-message p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.8;
-  white-space: pre-wrap;
-}
-
-.kb-chat-message__markdown {
-  font-size: 14px;
-  line-height: 1.8;
-}
-
-.kb-chat-message__markdown :deep(p) {
-  margin: 0.45em 0;
-}
-
-.kb-chat-message__markdown :deep(p:first-child) {
-  margin-top: 0;
-}
-
-.kb-chat-message__markdown :deep(p:last-child) {
-  margin-bottom: 0;
-}
-
-.kb-chat-message__markdown :deep(strong) {
-  display: inline;
-  margin: 0;
-  font-size: inherit;
-  font-weight: 760;
-}
-
-.kb-chat-message__markdown :deep(ul),
-.kb-chat-message__markdown :deep(ol) {
-  margin: 0.45em 0;
-  padding-left: 1.4em;
-}
-
-.kb-chat-message__markdown :deep(pre) {
-  overflow-x: auto;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.08);
-}
-
-.kb-chat__composer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: flex-end;
 }
 
 .ingest-result {
@@ -1936,9 +1592,7 @@ onUnmounted(() => {
   }
 
   .warehouse-summary,
-  .query-form,
-  .kb-chat__settings,
-  .kb-chat__composer {
+  .query-form {
     grid-template-columns: 1fr;
   }
 

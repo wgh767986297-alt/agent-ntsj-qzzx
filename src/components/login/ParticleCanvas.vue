@@ -312,9 +312,22 @@ const animate = () => {
   animationId = requestAnimationFrame(animate)
 }
 
+const drawStaticFrame = () => {
+  ctx.clearRect(0, 0, width, height)
+
+  const { x: cx, y: cy } = getSignalCenter()
+  drawSignalCore(cx, cy)
+  particles.forEach((particle) => particle.draw(ctx))
+  drawConnections()
+}
+
 const handleResize = () => {
   initCanvas()
   createParticles()
+
+  if (checkReducedMotion()) {
+    drawStaticFrame()
+  }
 }
 
 const handleMouseMove = (e: MouseEvent) => {
@@ -332,6 +345,8 @@ onMounted(() => {
 
   if (!checkReducedMotion()) {
     animate()
+  } else {
+    drawStaticFrame()
   }
 
   window.addEventListener('resize', handleResize)

@@ -39,8 +39,32 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      host: '0.0.0.0',
       port: 5173,
+      strictPort: false,
+      watch: {
+        ignored: [
+          '**/.codex-tmp/**',
+          '**/desktop-pet/dist/**',
+          '**/desktop-pet/src-tauri/target/**',
+        ],
+      },
       proxy: {
+        '^/minio(/.*)?$': {
+          target: 'http://10.36.9.182:9000',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/minio/, ''),
+        },
+        '^/tts(?:\\?|$)': {
+          target: env.VITE_TTS_PROXY_TARGET || 'http://10.36.1.163:9880',
+          changeOrigin: true,
+        },
+        '^/serverApi(/.*)?$': {
+          target: env.VITE_PARSE_API_PROXY_TARGET || 'http://127.0.0.1:8001',
+          changeOrigin: true,
+          secure: false,
+          rewrite: (path) => path.replace(/^\/serverApi/, ''),
+        },
         // 🔑 关键：使用正则表达式 + 精确匹配（避免 /apiaixxx 误匹配）
         '^/apiAI(/.*)?$': {
           target: env.VITE_CHAT_API_BASE || 'http://192.168.124.7:18789',
@@ -61,6 +85,12 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: false,
           rewrite: (path) => path.replace(/^\/knowledgeApi/, ''),
+        },
+        '^/asrWs(/.*)?$': {
+          target: env.VITE_ASR_PROXY_TARGET || 'ws://10.36.9.180:9992',
+          ws: true,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/asrWs/, ''),
         },
         // ✅ 本地 API 代理（用于登录等接口）
         '^/localApi(/.*)?$': {

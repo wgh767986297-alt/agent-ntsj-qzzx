@@ -1,64 +1,31 @@
 <template>
-  <div class="conversation-toc">
-    <!-- ✅ 默认显示的短横线列表 -->
-    <div
-      v-if="!isHovered"
-      class="toc-lines-default"
-      @mouseenter="isHovered = true"
-      @mouseleave="isHovered = false"
-    >
-      <div
-        v-for="msg in messages"
+  <nav ref="tocRef" class="conversation-toc" aria-label="对话目录" @mouseleave="hoveredId = null">
+    <div class="toc-lines" @focusout="handleFocusOut" @scroll="hoveredId = null">
+      <button
+        v-for="(msg, index) in messages"
         :key="msg.id"
-        class="toc-line-item-default"
-        :class="{ 'is-active': activeId === msg.id }"
+        type="button"
+        class="toc-line-item"
+        :class="{ 'is-current': highlightedIndex === index }"
+        :aria-label="getShortTitle(msg.content)"
+        :aria-current="activeId === msg.id ? 'location' : undefined"
+        @mouseenter="showPreview(msg.id, $event)"
+        @focus="showPreview(msg.id, $event)"
         @click="handleItemClick(msg.id)"
       >
-        <div class="toc-line"></div>
-      </div>
+        <span class="toc-line" :style="{ width: `${getLineWidth(index)}px` }"></span>
+      </button>
     </div>
-
-    <!-- ✅ 悬停时显示的完整弹窗(包含文字和短横线) -->
-    <transition name="toc-fade">
-      <div
-        v-if="isHovered"
-        class="toc-popup"
-        @mouseenter="isHovered = true"
-        @mouseleave="isHovered = false"
-      >
-        <div class="toc-popup-list">
-          <div
-            v-for="msg in messages"
-            :key="msg.id"
-            class="toc-popup-item"
-            :class="{ 'is-active': activeId === msg.id }"
-            @click="handleItemClick(msg.id)"
-          >
-            <!-- ✅ 问题文字 -->
-            <span class="toc-item-text">{{ getShortTitle(msg.content) }}</span>
-          </div>
-        </div>
-        <button
-          class="toc-export-button"
-          type="button"
-          title="导出问题"
-          aria-label="导出问题"
-          @click.stop="exportQuestions"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M12 3a1 1 0 0 1 1 1v8.59l2.3-2.29a1 1 0 1 1 1.4 1.41l-4 3.99a1 1 0 0 1-1.4 0l-4-3.99a1 1 0 1 1 1.4-1.41L11 12.59V4a1 1 0 0 1 1-1Zm-7 14a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"
-            />
-          </svg>
-        </button>
+    <Transition name="toc-fade">
+      <div v-if="previewMessage" class="toc-question-bubble" :style="{ top: `${bubbleTop}px` }">
+        {{ getShortTitle(previewMessage.content) }}
       </div>
-    </transition>
-  </div>
+    </Transition>
+  </nav>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, ref } from 'vue'
 import type { Message } from '@/types/chat'
 
 interface Props {
@@ -67,113 +34,48 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-
 const emit = defineEmits<{
   (e: 'scroll-to', id: string): void
 }>()
 
-// ✅ 控制是否悬停
-const isHovered = ref(false)
-
-// ✅ 组件挂载时输出调试信息
-onMounted(() => {
-
-
-
+const tocRef = ref<HTMLElement | null>(null)
+const hoveredId = ref<string | null>(null)
+const bubbleTop = ref(0)
+const previewMessage = computed(() => props.messages.find((msg) => msg.id === hoveredId.value))
+const highlightedIndex = computed(() => {
+  const id = hoveredId.value || props.activeId
+  return Math.max(0, props.messages.findIndex((msg) => msg.id === id))
 })
 
-// ✅ 调试：监听 activeId 变化
-watch(
-  () => props.activeId,
-  (newVal, oldVal) => {
+const lineWidths = [26, 21, 17, 14, 11]
+const getLineWidth = (index: number) =>
+  lineWidths[Math.abs(index - highlightedIndex.value)] ?? 9
 
-
-    if (newVal) {
-      const matchedMsg = props.messages.find((msg) => msg.id === newVal)
-      // ✅ 确保激活的项在视口中可见（针对弹窗列表）
-      if (isHovered.value && matchedMsg) {
-        nextTick(() => {
-          const activeElement = document.querySelector('.toc-popup-item.is-active')
-          if (activeElement) {
-            activeElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-          }
-        })
-      }
-    }
-  },
-  { immediate: true },
-)
-
-// ✅ 调试：监听 messages 变化
-watch(
-  () => props.messages,
-  (newVal) => {
-
-    if (newVal.length > 0) {
-
-
-
-
-      // ✅ 如果当前有激活的 ID，检查它是否还在新的消息列表中
-      if (props.activeId) {
-        const stillExists = newVal.some((msg) => msg.id === props.activeId)
-
-        if (!stillExists) {
-
-        }
-      }
-    }
-  },
-  { deep: true },
-)
-
-// 生成简短的标题（取前20个字符）
 const getShortTitle = (content: string) => {
-  return content.length > 20 ? content.substring(0, 20) + '...' : content
+  const title = content.replace(/\s+/g, ' ').trim()
+  return title.length > 60 ? title.slice(0, 60) + '...' : title
 }
 
-// ✅ 防止快速重复点击
-let lastClickTime = 0
-const CLICK_THROTTLE = 200 // 200ms 节流
+const showPreview = (id: string, event: Event) => {
+  const item = event.currentTarget as HTMLElement
+  const toc = tocRef.value
+  if (!toc) return
+  hoveredId.value = id
+  const itemRect = item.getBoundingClientRect()
+  bubbleTop.value = itemRect.top - toc.getBoundingClientRect().top + itemRect.height / 2
+}
 
-const exportQuestions = () => {
-  if (props.messages.length === 0) {
-    ElMessage.warning('当前没有可导出的问题')
-    return
+const handleFocusOut = (event: FocusEvent) => {
+  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
+    hoveredId.value = null
   }
-
-  const content = props.messages
-    .map((msg, index) => `${index + 1}. ${msg.content.replace(/\s*\n+\s*/g, ' ').trim()}`)
-    .join('\r\n')
-
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  const now = new Date()
-  const pad = (value: number) => String(value).padStart(2, '0')
-  const filename = `questions_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.txt`
-
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
 }
 
+let lastClickTime = 0
 const handleItemClick = (id: string) => {
   const now = Date.now()
-
-  // ✅ 节流控制：避免短时间内重复触发
-  if (now - lastClickTime < CLICK_THROTTLE) {
-
-    return
-  }
-
+  if (now - lastClickTime < 200) return
   lastClickTime = now
-
-
-  // ✅ 立即发出事件，确保响应迅速
   emit('scroll-to', id)
 }
 </script>
@@ -181,193 +83,98 @@ const handleItemClick = (id: string) => {
 <style scoped>
 .conversation-toc {
   position: fixed;
+  width: max-content;
   right: 30px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 100;
 }
 
-/* ========================================
-   默认状态 - 纯短横线列表
-   ======================================== */
-.toc-lines-default {
+.toc-lines {
   display: flex;
   flex-direction: column;
-  gap: 1vh;
-  padding: 12px 0;
-}
-
-.toc-line-item-default {
-  cursor: pointer;
-  transition: all 0.2s ease;
-  height: 2px;
-  display: flex;
-  align-items: center;
-}
-
-/* ✅ 短横线基础样式 */
-.toc-line {
-  width: 12px;
-  height: 2px;
-  background-color: #cbd5e1;
-  border-radius: 1px;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
-}
-
-/* ✅ 默认短横线悬停效果 */
-.toc-line-item-default:hover .toc-line {
-  background-color: #1e293b;
-  width: 16px;
-}
-
-/* ✅ 默认短横线激活状态 */
-.toc-line-item-default.is-active .toc-line {
-  background-color: #3b82f6;
-  width: 16px;
-  height: 3px;
-}
-
-/* ========================================
-   悬停状态 - 完整弹窗(文字+短横线)
-   ======================================== */
-.toc-popup {
-  position: absolute;
-  right: 24px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: rgba(255, 255, 255, 0.98);
-  backdrop-filter: blur(10px);
-  border-radius: 12px;
-  padding: 16px;
-  box-shadow:
-    0 4px 20px rgba(0, 0, 0, 0.12),
-    0 0 0 1px rgba(0, 0, 0, 0.05);
-  min-width: 260px;
-  max-width: 340px;
-  max-height: 500px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.toc-popup-list {
+  width: 32px;
+  max-height: calc(100vh - 64px);
   overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.toc-lines::-webkit-scrollbar {
+  display: none;
+}
+
+.toc-line-item {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 420px;
-}
-
-.toc-popup-list::-webkit-scrollbar {
-  width: 4px;
-}
-
-.toc-popup-list::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 2px;
-}
-
-.toc-popup-list::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-/* ✅ 弹窗内的项目:文字 + 短横线,完美水平居中 */
-.toc-popup-item {
-  display: flex;
-  align-items: center; /* ✅ 垂直居中对齐 */
-  justify-content: space-between; /* ✅ 两端对齐:文字左,短线右 */
-  gap: 16px; /* ✅ 文字与短线间距 */
-  padding: 0 4px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  min-height: 24px; /* ✅ 最小高度确保对齐 */
-}
-
-/* ✅ 问题文字 - 过长显示省略号 */
-.toc-item-text {
-  flex: 1; /* ✅ 占据剩余空间 */
-  font-size: 15px;
-  color: #64748b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.3;
-  font-weight: 500;
-  letter-spacing: 0.3px;
-  transition: all 0.2s ease;
-}
-
-/* ✅ 弹窗内项目悬停效果 */
-.toc-popup-item:hover .toc-item-text {
-  color: #0f172a;
-  font-weight: 600;
-}
-
-.toc-popup-item:hover .toc-line {
-  background-color: #1e293b;
-  width: 16px;
-}
-
-/* ✅ 弹窗内项目激活状态 */
-.toc-popup-item.is-active .toc-item-text {
-  color: #2563eb;
-  font-weight: 700;
-}
-
-/* .toc-popup-item.is-active .toc-line {
-  background-color: #3b82f6;
-  width: 16px;
-  height: 3px;
-} */
-
-.toc-export-button {
-  width: 34px;
-  height: 34px;
-  margin-left: auto;
-  border: 1px solid #dbe4f0;
-  border-radius: 10px;
-  background: #f8fafc;
-  color: #475569;
-  display: inline-flex;
+  width: 32px;
+  min-height: 18px;
+  padding: 0;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+  border: 0;
+  background: transparent;
   cursor: pointer;
-  transition:
-    color 0.2s ease,
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.2s ease;
+  transition: transform 180ms ease;
 }
 
-.toc-export-button:hover {
-  color: #2563eb;
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  transform: translateY(-1px);
+.toc-line-item:hover {
+  transform: translateX(-2px);
 }
 
-.toc-export-button svg {
-  width: 16px;
-  height: 16px;
-  fill: currentColor;
+.toc-line-item:focus-visible {
+  outline: 2px solid var(--fg-accent, #3b82f6);
+  outline-offset: 2px;
 }
 
-/* ========================================
-   淡入淡出动画
-   ======================================== */
-.toc-fade-enter-active,
-.toc-fade-leave-active {
-  transition: all 0.2s ease;
+.toc-line {
+  display: block;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--fg-text-muted, #94a3b8);
+  opacity: 0.6;
+  transition: width 180ms ease, background-color 180ms ease, opacity 180ms ease;
 }
 
-.toc-fade-enter-from {
+.toc-line-item.is-current .toc-line {
+  height: 3px;
+  background: var(--fg-accent, #3b82f6);
+  opacity: 1;
+}
+
+.toc-question-bubble {
+  position: absolute;
+  right: calc(100% + 12px);
+  width: max-content;
+  max-width: min(320px, calc(100vw - 100px));
+  padding: 9px 12px;
+  border: 1px solid var(--fg-glass-border, rgba(0, 0, 0, 0.08));
+  border-radius: 10px;
+  background: var(--fg-glass-strong, #fff);
+  color: var(--fg-text-main, #0f172a);
+  box-shadow: var(--fg-glass-shadow, 0 4px 20px rgba(0, 0, 0, 0.12));
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  transform: translate(5px, -50%);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.toc-question-bubble.toc-fade-enter-from,
+.toc-question-bubble.toc-fade-leave-to {
   opacity: 0;
-  transform: translateY(-50%) translateX(10px);
+  transform: translate(5px, -50%);
 }
 
-.toc-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-50%) translateX(10px);
+.toc-question-bubble.toc-fade-enter-to,
+.toc-question-bubble.toc-fade-leave-from {
+  transform: translate(0, -50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toc-line,
+  .toc-line-item,
+  .toc-question-bubble {
+    transition: none;
+  }
 }
 </style>

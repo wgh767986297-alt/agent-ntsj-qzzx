@@ -13,6 +13,20 @@ export interface ModelConfig {
   admin?: boolean
 }
 
+export interface ModelCreatePayload {
+  name: string
+  apikey: string
+  apibase: string
+  model: string
+  max_retries?: number
+  connect_timeout?: number
+  read_timeout?: number
+  enable_thinking?: boolean
+  admin?: boolean
+}
+
+export type ModelUpdatePayload = Partial<Omit<ModelCreatePayload, 'name'>>
+
 export interface ModelListResponse {
   status?: string
   total?: number
@@ -72,14 +86,11 @@ export const getModelList = async (isAdmin?: boolean) => {
   return response.data || []
 }
 
-export const saveModel = (modelName: string, payload: Partial<ModelConfig>) => {
-  return modelApi.put<ModelChangeResponse, ModelChangeResponse>(
-    `/add_model/${encodeURIComponent(modelName)}`,
-    payload,
-  )
+export const saveModel = (payload: ModelCreatePayload) => {
+  return modelApi.post<ModelChangeResponse, ModelChangeResponse>('/add_model', payload)
 }
 
-export const updateModel = (modelName: string, payload: Partial<ModelConfig>) => {
+export const updateModel = (modelName: string, payload: ModelUpdatePayload) => {
   return modelApi.put<ModelChangeResponse, ModelChangeResponse>(
     `/change_model/${encodeURIComponent(modelName)}`,
     payload,

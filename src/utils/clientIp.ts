@@ -14,7 +14,13 @@ export const getClientIp = () => {
       return
     }
 
-    const peerConnection = new RTCPeerConnection({ iceServers: [] })
+    let peerConnection: RTCPeerConnection
+    try {
+      peerConnection = new RTCPeerConnection({ iceServers: [] })
+    } catch {
+      resolve('')
+      return
+    }
     let settled = false
 
     const finish = (ip = '') => {
@@ -34,11 +40,15 @@ export const getClientIp = () => {
       }
     }
 
-    peerConnection.createDataChannel('client-ip')
-    peerConnection
-      .createOffer()
-      .then((offer) => peerConnection.setLocalDescription(offer))
-      .catch(() => finish())
+    try {
+      peerConnection.createDataChannel('client-ip')
+      peerConnection
+        .createOffer()
+        .then((offer) => peerConnection.setLocalDescription(offer))
+        .catch(() => finish())
+    } catch {
+      finish()
+    }
 
     window.setTimeout(() => finish(), 800)
   })

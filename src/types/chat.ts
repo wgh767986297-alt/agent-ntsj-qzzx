@@ -19,6 +19,7 @@ export interface NavChildItem {
 export interface MessageContentBlock {
   type: 'text' | 'thinking' | 'tool_call' | 'tool_result' | 'process_text'
   content: string
+  toolId?: string
   toolName?: string
   toolArgs?: any
   timestamp?: number
@@ -36,6 +37,8 @@ export interface Message {
   role: 'user' | 'assistant'
   content: string
   timestamp: number
+  durationMs?: number
+  stopped?: boolean
   skill?: {
     name: string
     description?: string
@@ -57,11 +60,16 @@ export interface Message {
     preview: string
     size?: number
   }>
+  warehouse?: {
+    warehouse_id: string
+    warehouse_name: string
+  }
 }
 
 export interface MessageContentBlock {
   type: 'text' | 'thinking' | 'tool_call' | 'tool_result' | 'process_text'
   content: string
+  toolId?: string
   toolName?: string
   toolArgs?: any
   timestamp?: number
@@ -89,6 +97,7 @@ export interface HistoryItem {
   id: string
   title: string
   date: string
+  user?: string
   messageCount?: number
 }
 

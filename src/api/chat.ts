@@ -7,6 +7,8 @@ interface BehaviorCheckResult {
   behavior_id?: number | null
 }
 
+type StreamChunkType = 'text' | 'thinking' | 'tool_call' | 'tool_result' | 'process_text'
+
 /**
  * 解析流式响应的 SSE 数据行
  */
@@ -48,7 +50,7 @@ async function streamRequest(
   body: Record<string, unknown>,
   onChunk: (
     text: string,
-    type?: 'text' | 'thinking' | 'tool_call' | 'tool_result',
+    type?: StreamChunkType,
     metadata?: any,
   ) => void,
   onComplete: () => void,
@@ -95,14 +97,34 @@ async function streamRequest(
 
         const result = parseStreamLine(trimmedLine)
         if (!result) continue
-        if (!result.delta) continue
+        const streamType = result.type as StreamChunkType
+        const hasToolMetadata =
+          streamType === 'tool_call' &&
+          (result.metadata?.toolName ||
+            result.metadata?.toolArgs !== undefined ||
+            result.metadata?.toolId)
+        if (!result.delta && !hasToolMetadata) continue
 
         accumulatedContent += result.delta
-        onChunk(
-          result.delta,
-          result.type as 'text' | 'thinking' | 'tool_call' | 'tool_result',
-          result.metadata,
-        )
+        onChunk(result.delta, streamType, result.metadata)
+      }
+    }
+
+    buffer += decoder.decode()
+    const finalLine = buffer.trim()
+    if (finalLine) {
+      const result = parseStreamLine(finalLine)
+      if (result) {
+        const streamType = result.type as StreamChunkType
+        const hasToolMetadata =
+          streamType === 'tool_call' &&
+          (result.metadata?.toolName ||
+            result.metadata?.toolArgs !== undefined ||
+            result.metadata?.toolId)
+        if (result.delta || hasToolMetadata) {
+          accumulatedContent += result.delta
+          onChunk(result.delta, streamType, result.metadata)
+        }
       }
     }
 
@@ -123,6 +145,7 @@ export const chatServices = {
     user: string,
     fileIds: string[],
     modelName: string | null | undefined,
+    warehouseId?: string,
   ): Record<string, unknown> {
     const usr = getCurrentAccount()
     const userProfile = getStoredUserProfile()
@@ -134,6 +157,7 @@ export const chatServices = {
       session_id: user,
       ...(modelName ? { model_name: modelName } : {}),
       file_ids: fileIds,
+      ...(warehouseId ? { warehouse_id: warehouseId } : {}),
     }
   },
 
@@ -142,9 +166,10 @@ export const chatServices = {
     user: string,
     fileIds: string[],
     modelName: string | null | undefined,
+    warehouseId: string | undefined,
     onChunk: (
       text: string,
-      type?: 'text' | 'thinking' | 'tool_call' | 'tool_result',
+      type?: StreamChunkType,
       metadata?: any,
     ) => void,
     onComplete: () => void,
@@ -193,7 +218,7 @@ export const chatServices = {
         onBehaviorSensitive?.(behaviorResult.message || '消息包含敏感词', behaviorResult)
       }
 
-      const body = chatServices._buildRequestBody(content, user, fileIds, modelName)
+      const body = chatServices._buildRequestBody(content, user, fileIds, modelName, warehouseId)
       return await streamRequest(
         `${baseURL}/chat`,
         body,

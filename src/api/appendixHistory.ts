@@ -3,12 +3,26 @@ import { AUTH_TOKEN_KEY, getCurrentAccount, handleAuthExpired, isAuthExpiredResp
 
 // ✅ 附件历史 API 实例
 const appendixApi = axios.create({
-  baseURL: import.meta.env.VITE_CHAT_API_BASE,
+  baseURL: import.meta.env.VITE_CHAT_API_BASE || '/chatApi',
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
 })
+
+export const resolveAppendixFileUrl = (fileUrl: string): string => {
+  if (!fileUrl || typeof window === 'undefined') return fileUrl
+  try {
+    const isRelative = !/^[a-z][a-z\d+.-]*:/i.test(fileUrl) && !fileUrl.startsWith('//')
+    const path = isRelative && !fileUrl.startsWith('/') ? `/${fileUrl}` : fileUrl
+    const url = new URL(path, window.location.origin)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return fileUrl
+    const objectPath = url.pathname.startsWith('/minio/') ? url.pathname.slice('/minio'.length) : url.pathname
+    return `/minio${objectPath}${url.search}${url.hash}`
+  } catch {
+    return fileUrl
+  }
+}
 
 // 请求拦截器
 appendixApi.interceptors.request.use(

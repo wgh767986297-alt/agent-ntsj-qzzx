@@ -1,9 +1,4 @@
-import axios from 'axios'
-import {
-  getAuthToken,
-  handleAuthExpired,
-  isAuthExpiredResponse,
-} from '@/utils/auth'
+import { compactPayload, ntPost } from '@/api/ntApi'
 
 export interface LoginLogItem {
   id?: string
@@ -39,111 +34,35 @@ export interface LoginLogQueryParams {
 
 export interface ConversationLogQueryParams {
   account?: string
-  title?: string
+  sessionId?: string
   startTime?: string
   endTime?: string
+  limit?: number
 }
 
-const logQueryApi = axios.create({
-  baseURL: import.meta.env.VITE_PARSE_API_URL || '/serverApi',
-  timeout: 30000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-})
-
-logQueryApi.interceptors.request.use(
-  (config) => {
-    const token = getAuthToken()
-    if (token) {
-      config.headers.token = token
-    }
-    return config
-  },
-  (error) => Promise.reject(error),
-)
-
-logQueryApi.interceptors.response.use(
-  (response) => {
-    if (isAuthExpiredResponse(response.data, response.status)) {
-      handleAuthExpired()
-      return Promise.reject(new Error(response.data?.message || 'token已过期'))
-    }
-
-    return response.data
-  },
-  (error) => {
-
-    if (isAuthExpiredResponse(error.response?.data, error.response?.status)) {
-      handleAuthExpired()
-    }
-    return Promise.reject(error)
-  },
-)
-
-const unwrapArray = <T>(response: unknown, keys: string[]): T[] => {
-  if (Array.isArray(response)) {
-    return response as T[]
-  }
-
-  if (!response || typeof response !== 'object') {
-    return []
-  }
-
-  const record = response as Record<string, unknown>
-  for (const key of keys) {
-    const value = record[key]
-    if (Array.isArray(value)) {
-      return value as T[]
-    }
-  }
-
-  const nestedData = record.data
-  if (Array.isArray(nestedData)) {
-    return nestedData as T[]
-  }
-
-  if (nestedData && typeof nestedData === 'object') {
-    return unwrapArray<T>(nestedData, keys)
-  }
-
-  return []
-}
-
-const compactPayload = (payload: Record<string, string | undefined>) => {
-  return Object.fromEntries(
-    Object.entries(payload).filter(([, value]) => typeof value === 'string' && value.trim()),
-  )
+export interface ConversationStatsQuery {
+  start_time: string
+  end_time: string
+  name?: string
 }
 
 export const getLoginLogs = async (params: LoginLogQueryParams = {}) => {
-  const token = getAuthToken() || undefined
-  const response = await logQueryApi.post<unknown, unknown>(
-    '/qbpt/ntjk/getLoginLog.xhtml',
-    compactPayload({
-      token,
-      account: params.account?.trim(),
-      loginip: params.loginip?.trim(),
-      startTime: params.startTime?.trim(),
-      endTime: params.endTime?.trim(),
-    }),
-  )
-
-  return unwrapArray<LoginLogItem>(response, ['logList', 'logs', 'list'])
+  const response = await ntPost('/getLoginLog', compactPayload(params as Record<string, unknown>))
+  return Array.isArray(response.logList) ? (response.logList as LoginLogItem[]) : []
 }
 
 export const getConversationLogs = async (params: ConversationLogQueryParams = {}) => {
-  const response = await logQueryApi.post<unknown, unknown>(
-    '/qbpt/ntjk/selectByIdMsg.xhtml',
-    compactPayload({
-      account: params.account?.trim(),
-      title: params.title?.trim(),
-      startTime: params.startTime?.trim(),
-      endTime: params.endTime?.trim(),
-    }),
+  const response = await ntPost<ConversationLogItem[]>(
+    '/selectByIdMsg',
+    compactPayload(params as Record<string, unknown>),
   )
-
-  return unwrapArray<ConversationLogItem>(response, ['data', 'list', 'msgList', 'records'])
+  return Array.isArray(response.data) ? response.data : []
 }
 
-export default logQueryApi
+export const getConversationStats = async (params: ConversationStatsQuery) => {
+  const response = await ntPost<Record<string, number>>(
+    '/getHhxx',
+    compactPayload(params as unknown as Record<string, unknown>),
+  )
+  return response.data || {}
+}

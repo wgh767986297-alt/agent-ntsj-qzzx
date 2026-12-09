@@ -8,6 +8,25 @@ server {
     # 前端静态文件根目录（修改为你的实际路径）
     root /path/to/ai-assistant/dist;
     index index.html;
+
+    # 放在实际监听 860 的 HTTPS server 中；目录由发布脚本生成并复制到服务器。
+    location ^~ /desktop-pet/ {
+        alias /srv/assistant-desktop-pet/;
+        autoindex off;
+        add_header Cache-Control "no-store";
+    }
+
+    # NT 平台 FastAPI（去除 /serverApi 前缀后转发）
+    location /serverApi/ {
+        proxy_pass http://127.0.0.1:8001/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 30s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+    }
     
     # ✅ 聊天 API 代理 - 关键配置
     location /chatApi/ {
@@ -32,6 +51,14 @@ server {
         
         # 缓冲设置（流式响应建议关闭缓冲）
         proxy_buffering off;
+    }
+
+    location /minio/ {
+        proxy_pass http://10.36.9.182:9000/;
+        proxy_set_header Host $proxy_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
     }
     
     # ✅ 历史记录 API 代理 - 解决跨域问题
@@ -79,12 +106,42 @@ server {
     # }
     
     # ✅ 前端路由 fallback（Vue Router history 模式必需）
+    # 实时语音转写 WebSocket 代理
+    location /asrWs/ {
+        proxy_pass http://10.36.9.180:9992/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_buffering off;
+    }
+
+    location = /tts {
+        proxy_pass http://10.36.1.163:9880/tts;
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 120s;
+        proxy_buffering off;
+        access_log off;
+        add_header Cache-Control "no-store" always;
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
+    }
+
+    # HTML 入口必须及时校验，避免旧入口继续引用已经替换的哈希资源。
+    location = /index.html {
+        expires -1;
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
     }
     
     # 可选：静态资源缓存优化
     location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
+        try_files $uri =404;
         expires 1y;
         add_header Cache-Control "public, immutable";
     }

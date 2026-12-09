@@ -143,7 +143,7 @@ export interface KnowledgeChatStreamEvent {
   answer?: string
 }
 
-const KNOWLEDGE_API_BASE = import.meta.env.VITE_KNOWLEDGE_API_BASE || '/knowledgeApi'
+const KNOWLEDGE_API_BASE = import.meta.env.VITE_CHAT_API_BASE || '/chatApi'
 
 const knowledgeApi = axios.create({
   baseURL: KNOWLEDGE_API_BASE,

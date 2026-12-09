@@ -5,68 +5,52 @@
     <link rel="icon" href="/icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>南通公安智能体</title>
-    <link
-      href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap"
-      rel="stylesheet"
-    />
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
-    />
     <!-- 1. CSS 兜底：系统偏好 → 即使 JS 未执行也不会白屏 -->
     <style>
       html {
-        background-color: #0b1533;
-        color: #e4eaf5;
+        background-color: #eaf3ff;
+        color: #0f172a;
       }
       body {
-        background-color: #0b1533;
+        background-color: #eaf3ff;
         min-height: 100vh;
       }
       #app {
-        background-color: #0b1533;
+        background-color: #eaf3ff;
         min-height: 100vh;
       }
-      @media (prefers-color-scheme: light) {
-        html {
-          background-color: #eef3f8;
-          color: #1f2937;
-        }
-        body {
-          background-color: #eef3f8;
-        }
-        #app {
-          background-color: #eef3f8;
-        }
+      html[data-theme='light'],
+      html[data-theme='light'] body,
+      html[data-theme='light'] #app {
+        background-color: #eaf3ff;
+        color: #0f172a;
+      }
+      html[data-theme='dark'],
+      html[data-theme='dark'] body,
+      html[data-theme='dark'] #app {
+        background-color: #060913;
+        color: #e2e8f0;
       }
     </style>
-    <!-- 2. JS 精确控制：读取 localStorage 覆盖系统偏好 -->
+    <!-- 2. JS 精确控制：读取 localStorage 覆盖系统偏好，默认浅蓝主题 -->
     <script>
       ;(function () {
         var KEY = 'app_theme_mode'
         var stored = localStorage.getItem(KEY)
-        var isDark
-        if (stored === 'dark') isDark = true
-        else if (stored === 'light') isDark = false
-        else return // 跟随系统，上面的 <style> 已处理
-
+        var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        var mode = stored === 'dark' || stored === 'light' || stored === 'system' ? stored : 'light'
+        var resolved = mode === 'dark' || (mode === 'system' && systemDark) ? 'dark' : 'light'
         var root = document.documentElement
-        if (isDark) {
-          root.dataset.theme = 'dark'
-          root.classList.add('dark')
-          root.style.colorScheme = 'dark'
-        } else {
-          // 用户选了浅色，覆盖 <style> 的暗色默认
-          root.style.backgroundColor = '#eef3f8'
-          root.style.color = '#1f2937'
-          document.body && (document.body.style.backgroundColor = '#eef3f8')
-        }
+        root.dataset.theme = resolved
+        root.dataset.themeMode = mode
+        root.classList.add('app-theme-' + resolved)
+        root.classList.toggle('dark', resolved === 'dark')
+        root.style.colorScheme = resolved
       })()
     </script>
   </head>
   <body>
     <div id="app"></div>
-    <script src="/lib/d3.v7.min.js"></script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

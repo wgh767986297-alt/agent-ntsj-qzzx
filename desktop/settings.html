@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+  <title>桌宠设置</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; font: 14px 'Microsoft YaHei', sans-serif; color: #163452; background: #f5f8fc; }
+    h1 { margin: 0 0 20px; font-size: 20px; }
+    label { display: block; margin: 16px 0 7px; font-weight: 600; }
+    input, select { width: 100%; height: 36px; padding: 0 10px; border: 1px solid #cbd8e7; border-radius: 6px; background: white; color: #163452; font: inherit; }
+    .browser-path { display: flex; gap: 8px; }
+    .browser-path input { flex: 1; min-width: 0; }
+    button { height: 36px; padding: 0 15px; border: 0; border-radius: 6px; cursor: pointer; font: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #277fc4; outline-offset: 2px; }
+    #choose { white-space: nowrap; color: #235c8f; background: #e2eef9; }
+    .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    #save { color: white; background: #176ca8; }
+    #cancel { color: #23506d; background: #e7edf3; }
+    #error { min-height: 18px; margin: 6px 0 0; color: #b3261e; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>桌宠设置</h1>
+  <form id="form">
+    <label for="url">项目地址</label>
+    <input id="url" type="url" required placeholder="https://example.com/" />
+    <label for="browser">打开浏览器</label>
+    <select id="browser">
+      <option value="edge">Microsoft Edge</option>
+      <option value="chrome">Google Chrome</option>
+      <option value="custom">指定浏览器程序</option>
+      <option value="default">系统默认浏览器</option>
+    </select>
+    <div id="path-row" hidden>
+      <label for="browser-path">浏览器程序</label>
+      <div class="browser-path"><input id="browser-path" readonly /><button type="button" id="choose">选择 .exe</button></div>
+    </div>
+    <p id="error" role="alert"></p>
+    <div class="actions"><button type="button" id="cancel">取消</button><button type="submit" id="save">保存</button></div>
+  </form>
+  <script>
+    const url = document.getElementById('url')
+    const browser = document.getElementById('browser')
+    const browserPath = document.getElementById('browser-path')
+    const pathRow = document.getElementById('path-row')
+    const error = document.getElementById('error')
+    browser.addEventListener('change', () => { pathRow.hidden = browser.value !== 'custom' })
+    document.getElementById('choose').addEventListener('click', async () => {
+      const selected = await window.pet.chooseBrowser()
+      if (selected) browserPath.value = selected
+    })
+    document.getElementById('cancel').addEventListener('click', () => window.pet.closeSettings())
+    document.getElementById('form').addEventListener('submit', async (event) => {
+      event.preventDefault()
+      const result = await window.pet.saveSettings({ url: url.value.trim(), browser: browser.value, browserPath: browserPath.value })
+      if (result.ok) window.pet.closeSettings()
+      else error.textContent = result.message
+    })
+    window.pet.getSettings().then((settings) => {
+      url.value = settings.url
+      browser.value = settings.browser
+      browserPath.value = settings.browserPath
+      pathRow.hidden = browser.value !== 'custom'
+    })
+  </script>
+</body>
+</html>

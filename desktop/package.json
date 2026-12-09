@@ -1,0 +1,22 @@
+{
+  "name": "qzzx-desktop-pet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "情指助手桌面宠物",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.qzzx.desktop.pet",
+    "productName": "情指助手桌宠",
+    "files": ["main.cjs", "preload.cjs", "pet.html", "settings.html", "assets/**"],
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}

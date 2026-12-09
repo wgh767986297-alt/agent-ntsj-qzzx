@@ -26,10 +26,10 @@ export function applyStreamChunk(
   type: 'text' | 'thinking' | 'tool_call' | 'tool_result' | 'process_text',
   metadata?: any,
 ): void {
-  if (!delta) return
+  if (!delta && type !== 'tool_call') return
 
   // 向后兼容：追加到 content 字段
-  msg.content += delta
+  if (delta) msg.content += delta
 
   switch (type) {
     case 'text': {
@@ -66,10 +66,41 @@ export function applyStreamChunk(
     }
 
     case 'tool_call': {
-      currentToolCallId = metadata?.toolId || Date.now().toString()
+      const incomingToolId = metadata?.toolId ? String(metadata.toolId) : null
+      const lastGroup = msg.toolCallGroups?.[msg.toolCallGroups.length - 1]
+      const lastContentBlock = msg.contentBlocks?.[msg.contentBlocks.length - 1]
+      const continuesLastCall =
+        !!lastGroup &&
+        lastContentBlock?.type === 'tool_call' &&
+        (!incomingToolId || !lastGroup.toolCall.toolId || lastGroup.toolCall.toolId === incomingToolId)
+
+      if (continuesLastCall) {
+        currentToolCallId = incomingToolId || lastGroup.toolCall.toolId || currentToolCallId
+        lastGroup.toolCall.content += delta
+        if (incomingToolId) lastGroup.toolCall.toolId = incomingToolId
+        if (metadata?.toolName) lastGroup.toolCall.toolName = metadata.toolName
+        if (metadata?.toolArgs !== undefined) {
+          if (
+            typeof lastGroup.toolCall.toolArgs === 'string' &&
+            typeof metadata.toolArgs === 'string'
+          ) {
+            lastGroup.toolCall.toolArgs += metadata.toolArgs
+          } else {
+            lastGroup.toolCall.toolArgs = metadata.toolArgs
+          }
+        }
+        lastContentBlock.content += delta
+        lastContentBlock.toolId = lastGroup.toolCall.toolId
+        lastContentBlock.toolName = lastGroup.toolCall.toolName
+        lastContentBlock.toolArgs = lastGroup.toolCall.toolArgs
+        break
+      }
+
+      currentToolCallId = incomingToolId || Date.now().toString()
       const toolCallBlock: MessageContentBlock = {
         type: 'tool_call',
         content: delta,
+        toolId: currentToolCallId,
         toolName: metadata?.toolName,
         toolArgs: metadata?.toolArgs,
         timestamp: Date.now(),
@@ -87,7 +118,12 @@ export function applyStreamChunk(
         if (lastGroup.toolResult) {
           lastGroup.toolResult.content += delta
         } else {
-          lastGroup.toolResult = { type: 'tool_result', content: delta, timestamp: Date.now() }
+          lastGroup.toolResult = {
+            type: 'tool_result',
+            content: delta,
+            toolId: currentToolCallId || undefined,
+            timestamp: Date.now(),
+          }
         }
       }
       if (!msg.contentBlocks) msg.contentBlocks = []

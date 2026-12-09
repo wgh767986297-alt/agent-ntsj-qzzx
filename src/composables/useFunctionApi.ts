@@ -19,6 +19,15 @@ import { ElMessage } from 'element-plus'
 export function useFunctionApi() {
   const chatStore = useChatStore()
 
+  function findLastMessageIndex(predicate: (message: Message) => boolean): number {
+    const messages = chatStore.messages
+    for (let index = messages.length - 1; index >= 0; index--) {
+      const message = messages[index]
+      if (message && predicate(message)) return index
+    }
+    return -1
+  }
+
   /**
    * 构建用户消息对象
    */
@@ -54,14 +63,21 @@ export function useFunctionApi() {
     return assistantMessageId
   }
 
+  function finalizeAssistantDuration(assistantMessageId: string): void {
+    const msg = chatStore.messages.find((m) => m.id === assistantMessageId)
+    if (msg && msg.durationMs == null && msg.timestamp) {
+      msg.durationMs = Math.max(100, Date.now() - msg.timestamp)
+    }
+  }
+
   /**
    * 清理失败的消息
    */
   function cleanupFailedMessages(query: string): void {
-    const lastUserIndex = chatStore.messages.findLastIndex(
+    const lastUserIndex = findLastMessageIndex(
       (m) => m.role === 'user' && m.content === query,
     )
-    const lastAssistantIndex = chatStore.messages.findLastIndex((m) => m.role === 'assistant')
+    const lastAssistantIndex = findLastMessageIndex((m) => m.role === 'assistant')
 
     if (lastUserIndex !== -1) {
       chatStore.messages.splice(lastUserIndex, 1)
@@ -156,7 +172,7 @@ export function useFunctionApi() {
           }
         },
         () => {
-
+          finalizeAssistantDuration(assistantMessageId)
           // ✅ 确保 isTyping 和 isStreaming 已重置（如果还没收到数据，这里也会重置）
           if (!hasReceivedFirstChunk) {
             chatStore.isTyping = false
@@ -199,7 +215,7 @@ export function useFunctionApi() {
         const errorMsg = `抱歉，值班要情查询失败：${err.message || '未知错误'}`
 
         // 查找并更新助手消息
-        const lastAssistantIndex = chatStore.messages.findLastIndex((m) => m.role === 'assistant')
+        const lastAssistantIndex = findLastMessageIndex((m) => m.role === 'assistant')
         if (lastAssistantIndex !== -1) {
           chatStore.messages[lastAssistantIndex].content = errorMsg
 
@@ -258,7 +274,7 @@ export function useFunctionApi() {
           }
         },
         () => {
-
+          finalizeAssistantDuration(assistantMessageId)
           if (!hasReceivedFirstChunk) {
             chatStore.isTyping = false
           }
@@ -295,7 +311,7 @@ export function useFunctionApi() {
 
       if (err instanceof Error && err.name !== 'AbortError') {
         const errorMsg = `抱歉，线索统计分析查询失败：${err.message || '未知错误'}`
-        const lastAssistantIndex = chatStore.messages.findLastIndex((m) => m.role === 'assistant')
+        const lastAssistantIndex = findLastMessageIndex((m) => m.role === 'assistant')
         if (lastAssistantIndex !== -1) {
           chatStore.messages[lastAssistantIndex].content = errorMsg
         }
@@ -350,7 +366,7 @@ export function useFunctionApi() {
           }
         },
         () => {
-
+          finalizeAssistantDuration(assistantMessageId)
           if (!hasReceivedFirstChunk) {
             chatStore.isTyping = false
           }
@@ -387,7 +403,7 @@ export function useFunctionApi() {
 
       if (err instanceof Error && err.name !== 'AbortError') {
         const errorMsg = `抱歉，专题分析查询失败：${err.message || '未知错误'}`
-        const lastAssistantIndex = chatStore.messages.findLastIndex((m) => m.role === 'assistant')
+        const lastAssistantIndex = findLastMessageIndex((m) => m.role === 'assistant')
         if (lastAssistantIndex !== -1) {
           chatStore.messages[lastAssistantIndex].content = errorMsg
         }
@@ -442,7 +458,7 @@ export function useFunctionApi() {
           }
         },
         () => {
-
+          finalizeAssistantDuration(assistantMessageId)
           if (!hasReceivedFirstChunk) {
             chatStore.isTyping = false
           }
@@ -479,7 +495,7 @@ export function useFunctionApi() {
 
       if (err instanceof Error && err.name !== 'AbortError') {
         const errorMsg = `抱歉，群体聚集分析查询失败：${err.message || '未知错误'}`
-        const lastAssistantIndex = chatStore.messages.findLastIndex((m) => m.role === 'assistant')
+        const lastAssistantIndex = findLastMessageIndex((m) => m.role === 'assistant')
         if (lastAssistantIndex !== -1) {
           chatStore.messages[lastAssistantIndex].content = errorMsg
         }
@@ -534,7 +550,7 @@ export function useFunctionApi() {
           }
         },
         () => {
-
+          finalizeAssistantDuration(assistantMessageId)
           if (!hasReceivedFirstChunk) {
             chatStore.isTyping = false
           }
@@ -571,7 +587,7 @@ export function useFunctionApi() {
 
       if (err instanceof Error && err.name !== 'AbortError') {
         const errorMsg = `抱歉，形势研判查询失败：${err.message || '未知错误'}`
-        const lastAssistantIndex = chatStore.messages.findLastIndex((m) => m.role === 'assistant')
+        const lastAssistantIndex = findLastMessageIndex((m) => m.role === 'assistant')
         if (lastAssistantIndex !== -1) {
           chatStore.messages[lastAssistantIndex].content = errorMsg
         }

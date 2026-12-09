@@ -1,8 +1,8 @@
 const URL_START_RE = /https?:\/\//gi
-const URL_CHAR_RE = /^[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]$/
+const URL_CHAR_RE = /^[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]$/
 const URL_BOUNDARY_RE = /^[<>"'`)\]}]$/
-const URL_STRUCTURAL_RE = /^[/:?#\[\]@!$&'()*+,;=%]$/
-const URL_HARD_BOUNDARY_RE = /^[<>"'`\)\]}]$/
+const URL_STRUCTURAL_RE = /^[/:?#[\]@!$&'()*+,;=%]$/
+const URL_HARD_BOUNDARY_RE = /^[<>"'`)\]}]$/
 
 const isUrlChar = (char: string) => URL_CHAR_RE.test(char)
 const isBoundary = (char: string) => URL_BOUNDARY_RE.test(char)
@@ -14,8 +14,19 @@ const isMarkdownStrongStart = (content: string, index: number): boolean => {
   }
 
   const nextChar = content[index + 2] || ''
-  return !!nextChar && !/\s|\*/.test(nextChar)
+  if (!nextChar) return true
+  return /^[A-Za-z0-9_一-鿿]/.test(nextChar)
 }
+
+const isMarkdownUnderscoreBoldStart = (content: string, index: number): boolean => {
+  if (content[index] !== '_' || content[index + 1] !== '_') return false
+  const nextChar = content[index + 2] || ''
+  if (!nextChar) return true
+  return /^[A-Za-z一-鿿]/.test(nextChar)
+}
+
+const isAnyMarkdownBoldStart = (content: string, index: number): boolean =>
+  isMarkdownStrongStart(content, index) || isMarkdownUnderscoreBoldStart(content, index)
 
 const findNextNonWhitespace = (content: string, index: number): number => {
   let current = index
@@ -53,7 +64,7 @@ const looksLikeUrlContinuation = (content: string, start: number): boolean => {
 
   return (
     /[/?#&=;%]/.test(continuation) ||
-    /\.[A-Za-z0-9]{1,10}(?=$|[/?#&=;%\s]|\*\*)/.test(continuation)
+    /\.[A-Za-z0-9]{1,10}(?=$|[/?#&=;%\s]|\*\*|__)/.test(continuation)
   )
 }
 
@@ -65,7 +76,7 @@ const getUrlWhitespaceAction = (
   const nextIndex = findNextNonWhitespace(content, whitespaceStart)
   const nextChar = content[nextIndex]
 
-  if (isMarkdownStrongStart(content, nextIndex)) {
+  if (isAnyMarkdownBoldStart(content, nextIndex)) {
     return 'break'
   }
 
@@ -139,15 +150,9 @@ const normalizePlainUrls = (content: string): string => {
     let index = start
     let normalizedUrl = ''
     let previousUrlChar = ''
-    let needsMarkdownBoundary = false
 
     while (index < content.length) {
       const char = content[index] || ''
-
-      if (isMarkdownStrongStart(content, index)) {
-        needsMarkdownBoundary = true
-        break
-      }
 
       if (isUrlChar(char)) {
         normalizedUrl += char
@@ -177,7 +182,7 @@ const normalizePlainUrls = (content: string): string => {
       break
     }
 
-    result += content.slice(cursor, start) + normalizedUrl + (needsMarkdownBoundary ? ' ' : '')
+    result += content.slice(cursor, start) + normalizedUrl
     cursor = index
   }
 

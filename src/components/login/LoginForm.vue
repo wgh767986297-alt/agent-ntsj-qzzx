@@ -110,7 +110,7 @@ const handleSubmit = () => {
 .form-label {
   display: block;
   margin-bottom: 0.625rem;
-  color: #52667d;
+  color: var(--login-text);
   font-size: 0.8125rem;
   font-weight: 600;
 }
@@ -125,14 +125,14 @@ const handleSubmit = () => {
   top: 50%;
   width: 18px;
   height: 18px;
-  color: #8aa0b8;
+  color: var(--login-muted);
   pointer-events: none;
   transform: translateY(-50%);
   transition: color 0.25s ease;
 }
 
 .login-input-wrapper:focus-within .input-icon {
-  color: #2563eb;
+  color: var(--login-primary);
 }
 
 .form-input {
@@ -140,49 +140,50 @@ const handleSubmit = () => {
   height: 48px;
   box-sizing: border-box;
   padding: 0 3rem 0 2.75rem;
-  border: 1px solid rgba(37, 99, 235, 0.16);
-  border-radius: 10px;
+  border: 1px solid var(--login-input-border, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
   outline: none;
-  background: rgba(255, 255, 255, 0.88);
-  color: #10233f;
+  background: var(--login-input-bg, rgba(8, 11, 18, 0.5));
+  color: var(--login-text);
   font: inherit;
   transition:
-    border-color 0.3s ease,
-    box-shadow 0.3s ease,
-    background 0.3s ease;
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    background 0.22s ease;
 
   &::placeholder {
-    color: #94a3b8;
-    opacity: 1;
+    color: var(--login-muted);
+    opacity: 0.78;
   }
 
   &:hover {
-    border-color: rgba(37, 99, 235, 0.34);
+    border-color: var(--login-input-hover-border, rgba(255, 255, 255, 0.24));
   }
 
   &:focus {
-    border-color: rgba(37, 99, 235, 0.58);
-    background: #ffffff;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    border-color: var(--login-primary);
+    background: var(--login-input-focus-bg, rgba(11, 16, 28, 0.76));
+    box-shadow: 0 0 0 3px var(--login-focus-ring, rgba(59, 130, 246, 0.2));
   }
 }
 
 .password-toggle {
   position: absolute;
-  right: 1rem;
+  right: 0.25rem;
   top: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.25rem;
+  width: 44px;
+  height: 44px;
   border: 0;
   background: transparent;
-  color: #8aa0b8;
+  color: var(--login-muted);
   cursor: pointer;
   transform: translateY(-50%);
 
   &:hover {
-    color: #2563eb;
+    color: var(--login-primary);
   }
 
   :deep(svg) {
@@ -205,8 +206,16 @@ const handleSubmit = () => {
   cursor: pointer;
 
   input {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
   }
+}
+
+input:focus-visible + .checkbox-custom {
+  outline: 2px solid var(--login-primary);
+  outline-offset: 3px;
 }
 
 .checkbox-custom {
@@ -215,11 +224,13 @@ const handleSubmit = () => {
   height: 18px;
   align-items: center;
   justify-content: center;
-  // border: 1.5px solid rgba(125, 211, 252, 0.32);
-  border: 2.5px solid rgba(37, 99, 235, 0.16);
+  border: 1px solid var(--login-checkbox-border, rgba(148, 163, 184, 0.45));
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--login-checkbox-bg, rgba(6, 14, 34, 0.56));
   color: #ffffff;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
 
   svg {
     width: 12px;
@@ -231,8 +242,8 @@ const handleSubmit = () => {
 }
 
 input:checked + .checkbox-custom {
-  border-color: #2563eb;
-  background: #2563eb;
+  border-color: var(--login-primary);
+  background: var(--login-primary);
 
   svg {
     opacity: 1;
@@ -240,21 +251,9 @@ input:checked + .checkbox-custom {
   }
 }
 
-.checkbox-label,
-.text-link {
-  color: #52667d;
+.checkbox-label {
+  color: var(--login-muted);
   font-size: 0.8125rem;
-}
-
-.text-link {
-  border: 0;
-  background: transparent;
-  color: #2563eb;
-  cursor: pointer;
-
-  &:hover {
-    color: #0f766e;
-  }
 }
 
 .submit-btn {
@@ -265,30 +264,45 @@ input:checked + .checkbox-custom {
   align-items: center;
   justify-content: center;
   padding: 0 1rem;
-  border: 0;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   color: #ffffff;
   cursor: pointer;
   font: inherit;
-  font-size: 1rem;
-  font-weight: 750;
-  letter-spacing: 0.12em;
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  box-shadow:
+    0 12px 26px -10px rgba(37, 99, 235, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transition:
-    box-shadow 0.3s ease,
-    transform 0.3s ease,
-    filter 0.3s ease;
+    box-shadow 0.2s ease,
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.2s ease;
 
   &:hover:not(:disabled) {
-    box-shadow: 0 10px 28px rgba(37, 99, 235, 0.24);
+    box-shadow:
+      0 16px 32px -8px rgba(37, 99, 235, 0.65),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
     transform: translateY(-1px);
-    filter: brightness(1.08);
+    filter: brightness(1.06);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.99);
   }
 
   &:disabled {
     cursor: not-allowed;
     opacity: 0.7;
   }
+}
+
+.password-toggle:focus-visible,
+.submit-btn:focus-visible {
+  outline: 2px solid var(--login-primary);
+  outline-offset: 2px;
 }
 
 .submit-spinner {
@@ -302,6 +316,23 @@ input:checked + .checkbox-custom {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input-icon,
+  .form-input,
+  .checkbox-custom svg,
+  .submit-btn {
+    transition: none;
+  }
+
+  .submit-btn:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .submit-spinner {
+    animation: none;
   }
 }
 </style>

@@ -4,6 +4,7 @@ import {
   isAuthExpiredResponse,
   type StoredUserProfile,
 } from '@/utils/auth'
+import { ntPost } from '@/api/ntApi'
 
 type ApiStatus = 'success' | 'succeed' | 'error' | string
 
@@ -17,15 +18,15 @@ interface BaseAuthResponse<T = unknown, D = unknown> {
 export interface LoginPayload {
   idCard: string
   password: string
-  ip?: string
+  loginip?: string
 }
 
 export interface RegisterPayload {
   name: string
   idCard: string
   phone: string
-  company: string
-  department: string
+  company?: string
+  department?: string
   password: string
 }
 
@@ -38,29 +39,10 @@ export interface LoginResult {
   id?: string | number
   name?: string
   role?: string
-  ip?: string
-  clientIp?: string
-  client_ip?: string
-  loginIp?: string
-  login_ip?: string
-  userIp?: string
-  user_ip?: string
   idCard?: string
   phone?: string
   company?: string
   department?: string
-  username?: string
-  realName?: string
-  companyName?: string
-  departmentName?: string
-  unit?: string
-  dept?: string
-  deptName?: string
-  id_card?: string
-  identityCard?: string
-  cardNo?: string
-  user?: Partial<LoginResult>
-  profile?: Partial<LoginResult>
 }
 
 const AUTH_BASE_URL =
@@ -113,6 +95,9 @@ async function postJson<T, D = unknown>(
 export function decodeJwtPayload(token: string): StoredUserProfile {
   try {
     const payload = token.split('.')[1]
+    if (!payload) {
+      return {}
+    }
     const normalized = payload.replace(/-/g, '+').replace(/_/g, '/')
     const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=')
     const json = decodeURIComponent(
@@ -123,12 +108,13 @@ export function decodeJwtPayload(token: string): StoredUserProfile {
     )
     const parsed = JSON.parse(json) as Record<string, unknown>
     return {
-      id: parsed.userId as string | number | undefined,
+      id: (parsed.sub || parsed.userId) as string | number | undefined,
       name: (parsed.name || parsed.realName || parsed.real_name || parsed.nickName) as
         | string
         | undefined,
       role: (parsed.role || parsed.userRole || parsed.user_role) as string | undefined,
-      idCard: (parsed.idCard ||
+      idCard: (parsed.idcard ||
+        parsed.idCard ||
         parsed.id_card ||
         parsed.identityCard ||
         parsed.identity_card ||
@@ -143,28 +129,22 @@ export function decodeJwtPayload(token: string): StoredUserProfile {
 
 export const authApi = {
   async login(payload: LoginPayload): Promise<LoginResult> {
-    const response = await postJson<LoginResult, Partial<LoginResult>>(
-      '/qbpt/ntjk/login.xhtml',
-      payload,
-    )
+    const response = await ntPost<LoginResult>('/login', payload, false)
     const token = response.result?.token
 
     if (!token) {
       throw new Error(response.message || '登录成功但未返回 token')
     }
 
-    const nestedProfile = response.result?.user || response.result?.profile
-
     return {
       ...response.data,
       ...response.result,
-      ...nestedProfile,
       token,
     }
   },
 
   async register(payload: RegisterPayload): Promise<void> {
-    await postJson('/qbpt/ntjk/register.xhtml', payload)
+    await ntPost('/register', payload, false)
   },
 
   async changePassword(payload: ChangePasswordPayload): Promise<void> {

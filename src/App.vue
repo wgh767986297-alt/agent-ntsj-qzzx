@@ -6,6 +6,7 @@ import GlobalWatermark from '@/components/GlobalWatermark.vue'
 <template>
   <div class="app-container">
     <RouterView />
+    <div class="theme-arc-halo" aria-hidden="true"></div>
     <!-- 水印 -->
     <!-- <GlobalWatermark /> -->
   </div>
